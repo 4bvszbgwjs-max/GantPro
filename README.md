@@ -18,6 +18,12 @@
 
 ## Supabase
 
+На [сайте GantPro](https://4bvszbgwjs-max.github.io/GantPro/) подключение уже настроено. Откройте «Облако», зарегистрируйтесь и подтвердите почту. Для переноса проекта после входа выберите его в списке локальных копий.
+
+### Для самостоятельного развёртывания
+
+В своей копии index.html замените значение defaults на null для ручного выбора проекта.
+
 1. Создайте отдельный проект Supabase и выполните [supabase.sql](supabase.sql) один раз в SQL Editor. Таблица public.gant_workspaces хранит проекты пользователя в JSONB. RLS разделяет данные по auth.uid(). Не отключайте RLS.
 2. В Authentication → URL Configuration укажите Site URL https://4bvszbgwjs-max.github.io/GantPro/ и добавьте этот же адрес в Redirect URLs. Включите Email и подтверждение почты. Для личного использования после регистрации отключите новые регистрации в настройках Auth.
 3. Откройте «Облако», укажите Project URL и Publishable key (sb_publishable_…) из Connect. Эти публичные параметры хранятся в браузере. Никогда не вводите service_role, secret key или пароль базы данных.

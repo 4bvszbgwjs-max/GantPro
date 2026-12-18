@@ -1603,7 +1603,7 @@
     if (location.hash.includes("access_token=")) history.replaceState(null,"",location.pathname);
     dlg.addEventListener("close",()=>{if(!dlg.open)dlg.innerHTML=""});
     const configKey = "gant.supabase",
-      defaults = null;
+      defaults = {url:"https://mhtvnnjkyeiuzoiuiymp.supabase.co",pk:"sb_publishable_8HMWQ7yZnOwTh6rPjgHiNw_CVnDI57T"};
     let config =
         defaults || JSON.parse(localStorage.getItem(configKey) || "null"),
       session = null,
@@ -1720,7 +1720,7 @@
         );
         if (!auth.access_token) {
           dlg.close();
-          return alert("Проверьте почту, подтвердите адрес и войдите.");
+          return alert("Подтвердите адрес по ссылке из письма, затем вернитесь в эту вкладку и войдите.");
         }
         let [row] = await api(
           endpoint + "?select=version,workspace",
