@@ -499,6 +499,96 @@
         margin: 8mm;
       }
     }
+
+    .section {
+      padding: 24px;
+      min-width: 0;
+      background: #f6f8fb;
+      min-height: 100%;
+    }
+    .section h2 {
+      margin: 0 0 16px;
+    }
+    .section .flex h2 {
+      margin: 0;
+    }
+    .section .flex {
+      margin-bottom: 16px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .metric {
+      display: grid;
+      gap: 12px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .metric strong {
+      font-size: 23px;
+    }
+    .report-table {
+      overflow: auto;
+      background: #fff;
+      margin: 0 0 24px;
+    }
+    .task-link {
+      max-width: 100%;
+      display: inline-block;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border: 0;
+      background: transparent;
+      padding: 4px;
+    }
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(100px, 1fr));
+      overflow: auto;
+    }
+    .calendar-grid > b,
+    .calendar-cell {
+      background: white;
+      border: 1px solid var(--line);
+      padding: 4px;
+    }
+    .calendar-grid > b {
+      text-align: center;
+    }
+    .calendar-cell {
+      min-height: 106px;
+      min-width: 0;
+    }
+    .calendar-cell.outside {
+      background: #f1f3f7;
+    }
+    .calendar-cell.current {
+      background: #ebf9f7;
+    }
+    .calendar-top h2:first-letter {
+      text-transform: uppercase;
+    }
+    .calendar-task {
+      border-left: 3px solid var(--task-color);
+      background: #f0f3f7;
+      margin-bottom: 3px;
+      border-radius: 4px;
+    }
+    .date-label {
+      font-size: 12px;
+    }
+    .hide-weekends .track {
+      --week: linear-gradient(transparent, transparent);
+    }
+    .hide-weekends .weekend {
+      background: transparent;
+    }
   </style>
   <div id="app"></div>
   <dialog id="dlg"></dialog>
@@ -525,7 +615,16 @@
         "#3399bb",
       ],
       states = ["Запланировано", "В работе", "Готово"],
-      tabs = ["Диаграмма Ганта", "Доска", "Загрузка", "Список"];
+      tabs = [
+        "Диаграмма Ганта",
+        "Доска",
+        "Загрузка",
+        "Список",
+        "Календарь",
+        "Люди",
+        "Дашборд",
+        "Учёт времени",
+      ];
     const paths = {
       chart: "M4 3v18h17M8 6h7M11 11h10M7 16h6",
       board: "M3 4h18v16H3zM9 4v16M15 4v16",
@@ -691,7 +790,8 @@
       }
     }
     function clearFilter() {
-      q = who = status = "";
+      q = who = status = priorityFilter = "";
+      lateOnly = false;
       fold.clear();
     }
     function avatar(a) {
@@ -719,11 +819,20 @@
         sx = reset ? 0 : v?.scrollLeft || 0,
         sy = reset ? 0 : v?.scrollTop || 0;
       calc();
-      let active = q || who || status,
+      let active =
+          q ||
+          who ||
+          status ||
+          priorityFilter ||
+          lateOnly ||
+          (!tab && !chartView.completed),
         filtered = leaves.filter(
           (x) =>
             (!who || who == x.a) &&
             (!status || state(x) == status) &&
+            (!priorityFilter || (x.priority ?? 0) === Number(priorityFilter)) &&
+            (!lateOnly || overdue(x)) &&
+            (tab || chartView.completed || x.p < 100) &&
             (x.name + " " + x.a + " " + x.note)
               .toLowerCase()
               .includes(q.toLowerCase()),
@@ -740,7 +849,16 @@
             : [filtered.includes(x) ? x : null],
         )
         .filter(Boolean);
-      let icons = ["chart", "board", "team", "list"],
+      let icons = [
+          "chart",
+          "board",
+          "team",
+          "list",
+          "cal",
+          "team",
+          "chart",
+          "cal",
+        ],
         go = (i) => "tab=" + i + ";render(true)";
       $("#app").innerHTML =
         '<aside><div class="logo"><i></i><i></i><i></i></div>' +
@@ -815,7 +933,16 @@
             ? resources(filtered)
             : tab == 3
               ? list(filtered)
-              : gantt();
+              : tab === 4
+                ? calendar(filtered)
+                : tab === 5
+                  ? roster(filtered)
+                  : tab === 6
+                    ? dashboard(filtered)
+                    : tab === 7
+                      ? timesheet(filtered)
+                      : gantt();
+      v.classList.toggle("hide-weekends", !chartView.weekends);
       v.scrollLeft = sx;
       v.scrollTop = sy;
     }
@@ -872,7 +999,9 @@
             '<div class="day ' +
             (d == today
               ? "today"
-              : steps == 1 && [6, 0].includes(date.getUTCDay())
+              : chartView.weekends &&
+                  steps == 1 &&
+                  [6, 0].includes(date.getUTCDay())
                 ? "weekend"
                 : "") +
             '" style="left:' +
@@ -1026,11 +1155,14 @@
         h +
         '"><defs><marker id="arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5" fill="#8293ad"/></marker></defs>' +
         paths +
-        '<path stroke="#f05460" stroke-width="1.5" d="M' +
-        (today - origin + 0.5) * D +
-        " 0v" +
-        h +
-        '"/></svg><div style="position:sticky;left:40px;width:210px;padding:5px">' +
+        (chartView.today
+          ? '<path stroke="#f05460" stroke-width="1.5" d="M' +
+            (today - origin + 0.5) * D +
+            " 0v" +
+            h +
+            '"/>'
+          : "") +
+        '</svg><div style="position:sticky;left:40px;width:210px;padding:5px">' +
         btn("plus", "Добавить задачу", "edit()") +
         "</div></div>"
       );
@@ -1168,6 +1300,9 @@
         "Дней",
         "%",
         "Часы",
+        "Фактические часы",
+        "Приоритет",
+        "Дедлайн",
         "Затраты, ₽",
         "Описание",
       ],
@@ -1180,9 +1315,250 @@
         x.n,
         x.p,
         x.n * x.h,
+        hours(x),
+        priorities[x.priority ?? 0],
+        x.deadline == null ? "" : iso(x.deadline),
         x.cost,
         x.note,
       ];
+    const priorities = ["Обычный", "Низкий", "Высокий", "Срочный"];
+    const hours = (task) =>
+      (task.logs || []).reduce((total, entry) => total + entry.hours, 0);
+    const total = (tasks, number) =>
+      tasks.reduce((sum, task) => sum + number(task), 0);
+    const overdue = (task) =>
+      task.p < 100 && (task.deadline ?? end(task)) < today;
+    const number = (value) =>
+      new Intl.NumberFormat("ru", { maximumFractionDigits: 2 }).format(value);
+    const taskButton = (task) =>
+      btn("", esc(task.name), "edit('" + task.id + "')", "task-link");
+    let calendarDate = today;
+    let priorityFilter = "",
+      lateOnly = false;
+    const chartView = { today: true, weekends: true, completed: true };
+    function calendar(tasks) {
+      const current = new Date(calendarDate * day);
+      const month = current.getUTCMonth();
+      const year = current.getUTCFullYear();
+      const first = new Date(Date.UTC(year, month, 1));
+      const firstDay = +first / day - ((first.getUTCDay() + 6) % 7);
+      const title = current.toLocaleDateString("ru", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+      const cells = Array.from({ length: 42 }, (_, i) => {
+        const date = firstDay + i;
+        const d = new Date(date * day);
+        const matching = tasks.filter(
+          (task) => task.s <= date && end(task) >= date,
+        );
+        return (
+          '<div class="calendar-cell ' +
+          (d.getUTCMonth() !== month ? "outside" : "") +
+          " " +
+          (date === today ? "current" : "") +
+          '">' +
+          btn(
+            "",
+            String(d.getUTCDate()),
+            "edit(null,0," + date + ")",
+            "flat date-label",
+            "Добавить задачу на " + iso(date),
+          ) +
+          matching
+            .map(
+              (task) =>
+                '<div class="calendar-task" style="--task-color:' +
+                colors[task.c] +
+                '">' +
+                taskButton(task) +
+                "</div>",
+            )
+            .join("") +
+          "</div>"
+        );
+      }).join("");
+      return (
+        '<section class="section"><div class="flex calendar-top"><h2>' +
+        esc(title) +
+        '</h2><div class="space"></div>' +
+        btn("", "←", "moveMonth(-1)", "", "Предыдущий месяц") +
+        btn("", "Сегодня", "calendarDate=today;render()", "") +
+        btn("", "→", "moveMonth(1)", "", "Следующий месяц") +
+        '</div><div class="calendar-grid">' +
+        ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+          .map((name) => "<b>" + name + "</b>")
+          .join("") +
+        cells +
+        "</div></section>"
+      );
+    }
+    function moveMonth(step) {
+      const current = new Date(calendarDate * day);
+      calendarDate =
+        Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + step, 1) /
+        day;
+      render(true);
+    }
+    function dashboard(tasks) {
+      const completed = tasks.filter((task) => task.p === 100).length;
+      const metrics = [
+        ["Готовность", progress(tasks) + "%"],
+        ["Завершено", completed + " из " + tasks.length],
+        ["Просрочено", tasks.filter(overdue).length],
+        ["Без исполнителя", tasks.filter((task) => !task.a).length],
+        [
+          "Часы · факт / план",
+          number(total(tasks, hours)) +
+            " / " +
+            number(total(tasks, (task) => task.h * task.n)),
+        ],
+        ["Плановые затраты", number(total(tasks, (task) => task.cost)) + " ₽"],
+      ];
+      return (
+        '<section class="section"><h2>Сводка проекта</h2><div class="metrics">' +
+        metrics
+          .map(
+            ([label, value]) =>
+              '<div class="metric"><small>' +
+              label +
+              "</small><strong>" +
+              value +
+              "</strong></div>",
+          )
+          .join("") +
+        "</div><h2>Вехи</h2>" +
+        simpleTable(
+          ["Веха", "Дата", "Статус"],
+          tasks
+            .filter((task) => task.type === "mile")
+            .map((task) => [
+              taskButton(task),
+              esc(iso(task.s)),
+              esc(states[state(task)]),
+            ]),
+        ) +
+        "<h2>Просроченные задачи</h2>" +
+        simpleTable(
+          ["Задача", "Исполнитель", "Дедлайн"],
+          tasks
+            .filter(overdue)
+            .map((task) => [
+              taskButton(task),
+              esc(task.a || "—"),
+              esc(iso(task.deadline ?? end(task))),
+            ]),
+        ) +
+        "</section>"
+      );
+    }
+    function simpleTable(headers, rows) {
+      if (!rows.length) return '<p class="muted">Нет записей</p>';
+      return (
+        '<div class="report-table"><table><thead><tr>' +
+        headers.map((label) => "<th>" + esc(label) + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        rows
+          .map(
+            (row) =>
+              "<tr>" +
+              row.map((value) => "<td>" + value + "</td>").join("") +
+              "</tr>",
+          )
+          .join("") +
+        "</tbody></table></div>"
+      );
+    }
+    function roster(tasks) {
+      const people = [...new Set(tasks.map((task) => task.a))].sort();
+      return (
+        '<section class="section"><h2>Исполнители проекта</h2>' +
+        simpleTable(
+          ["Исполнитель", "Задачи", "Готово", "План, ч", "Факт, ч"],
+          people.map((person) => {
+            const assigned = tasks.filter((task) => task.a === person);
+            return [
+              avatar(person) + " " + esc(person || "Без исполнителя"),
+              assigned.length,
+              assigned.filter((task) => task.p === 100).length,
+              number(total(assigned, (task) => task.n * task.h)),
+              number(total(assigned, hours)),
+            ];
+          }),
+        ) +
+        "</section>"
+      );
+    }
+    function timesheet(tasks) {
+      const logs = tasks
+        .flatMap((task) => (task.logs || []).map((entry) => ({ task, entry })))
+        .sort((a, b) => b.entry.date - a.entry.date);
+      return (
+        '<section class="section"><div class="flex"><h2>Учёт времени</h2><div class="space"></div>' +
+        (tasks.length
+          ? btn("plus", "Записать время", "logTime()", "primary")
+          : "") +
+        "</div>" +
+        simpleTable(
+          ["Дата", "Задача", "Исполнитель", "Часы", "Комментарий", ""],
+          logs.map(({ task, entry }) => [
+            iso(entry.date),
+            taskButton(task),
+            esc(task.a || "—"),
+            number(entry.hours),
+            esc(entry.note),
+            btn(
+              "",
+              "Удалить",
+              "removeTime('" + task.id + "','" + entry.id + "')",
+              "danger",
+            ),
+          ]),
+        ) +
+        "</section>"
+      );
+    }
+    function logTime(id) {
+      const tasks = leaves.filter((task) => task.type === "task");
+      if (!tasks.length) return alert("Сначала добавьте задачу.");
+      modal(
+        "Запись времени",
+        select(
+          "Задача",
+          "task",
+          tasks.map((task) => opt(task.id, task.name, id)).join(""),
+          "",
+          "wide",
+        ) +
+          field("Дата", "date", iso(today), "date", "required") +
+          field(
+            "Часы",
+            "hours",
+            "",
+            "number",
+            "min=0.01 max=24 step=0.01 required",
+          ) +
+          field("Комментарий", "note", "", "text", "maxlength=500", "wide"),
+        (fields) =>
+          change(() => {
+            const task = find(fields.task);
+            (task.logs ||= []).push({
+              id: uid(),
+              date: Date.parse(fields.date) / day,
+              hours: +fields.hours,
+              note: fields.note,
+            });
+          }),
+      );
+    }
+    function removeTime(taskId, entryId) {
+      const task = find(taskId);
+      change(
+        () => (task.logs = task.logs.filter((entry) => entry.id !== entryId)),
+      );
+    }
+
     function list(a) {
       return (
         "<table><tr>" +
@@ -1256,11 +1632,11 @@
       };
       dlg.showModal();
     }
-    function edit(id, i = 0) {
+    function edit(id, i = 0, date = today) {
       let x = find(id) || {
           id: uid(),
           name: "",
-          s: today,
+          s: date,
           n: 3,
           p: [0, 50, 100][i],
           a: "",
@@ -1307,6 +1683,19 @@
                 x.n || 1,
                 "number",
                 "min=1 max=3650 required",
+              ) +
+              select(
+                "Приоритет",
+                "priority",
+                priorities
+                  .map((title, i) => opt(i, title, x.priority ?? 0))
+                  .join(""),
+              ) +
+              field(
+                "Дедлайн",
+                "deadline",
+                x.deadline == null ? "" : iso(x.deadline),
+                "date",
               ) +
               field("Исполнитель", "a", x.a, "text", "list=names") +
               "<datalist id=names>" +
@@ -1371,6 +1760,8 @@
                 p: +f.p,
                 h: +f.h,
                 cost: +f.cost,
+                priority: +f.priority,
+                deadline: f.deadline ? Date.parse(f.deadline) / day : null,
                 c: +f.c,
                 dep: f.type == "group" ? [] : data.getAll("dep"),
               });
@@ -1407,11 +1798,27 @@
             "st",
             opt("", "Все") +
               states.map((s, i) => opt(String(i), s, status)).join(""),
+          ) +
+          select(
+            "Приоритет",
+            "priority",
+            opt("", "Все") +
+              priorities
+                .map((title, i) => opt(String(i), title, priorityFilter))
+                .join(""),
+          ) +
+          select(
+            "Срок",
+            "late",
+            opt("all", "Все", lateOnly ? "late" : "all") +
+              opt("late", "Только просроченные", lateOnly ? "late" : "all"),
           ),
         (f) => {
           q = f.q;
           who = f.a;
           status = f.st;
+          priorityFilter = f.priority;
+          lateOnly = f.late === "late";
           fold.clear();
           dlg.close();
           render(true);
@@ -1480,6 +1887,24 @@
       modal(
         "Диаграмма",
         btn("", "Сохранить базовый план", "snapshot()", "wide") +
+          Object.entries({
+            today: "маркер текущей даты",
+            weekends: "выходные",
+            completed: "завершённые задачи",
+          })
+            .map(([key, title]) =>
+              btn(
+                "",
+                (chartView[key] ? "Скрыть " : "Показать ") + title,
+                "chartView." +
+                  key +
+                  "=!chartView." +
+                  key +
+                  ";dlg.close();render()",
+                "wide",
+              ),
+            )
+            .join("") +
           btn(
             "",
             (base ? "Скрыть" : "Показать") + " базовый план",
@@ -1586,6 +2011,25 @@
             colors[x.c] &&
             Number.isFinite(x.h) &&
             Number.isFinite(x.cost) &&
+            (x.priority == null ||
+              (int(x.priority) &&
+                x.priority >= 0 &&
+                x.priority < priorities.length)) &&
+            (x.deadline == null ||
+              (int(x.deadline) && Math.abs(x.deadline - today) < 36500)) &&
+            (x.logs == null ||
+              (Array.isArray(x.logs) &&
+                x.logs.every(
+                  (entry) =>
+                    entry &&
+                    /^[a-z0-9]+$/i.test(entry.id) &&
+                    int(entry.date) &&
+                    Math.abs(entry.date - today) < 36500 &&
+                    Number.isFinite(entry.hours) &&
+                    entry.hours > 0 &&
+                    entry.hours <= 24 &&
+                    typeof entry.note === "string",
+                ))) &&
             (!x.plan ||
               (Array.isArray(x.plan) &&
                 x.plan.length == 2 &&
@@ -1600,10 +2044,16 @@
       clearFilter();
       change(() => (db.i = db.projects.push(p) - 1));
     }
-    if (location.hash.includes("access_token=")) history.replaceState(null,"",location.pathname);
-    dlg.addEventListener("close",()=>{if(!dlg.open)dlg.innerHTML=""});
+    if (location.hash.includes("access_token="))
+      history.replaceState(null, "", location.pathname);
+    dlg.addEventListener("close", () => {
+      if (!dlg.open) dlg.innerHTML = "";
+    });
     const configKey = "gant.supabase",
-      defaults = {url:"https://mhtvnnjkyeiuzoiuiymp.supabase.co",pk:"sb_publishable_8HMWQ7yZnOwTh6rPjgHiNw_CVnDI57T"};
+      defaults = {
+        url: "https://mhtvnnjkyeiuzoiuiymp.supabase.co",
+        pk: "sb_publishable_8HMWQ7yZnOwTh6rPjgHiNw_CVnDI57T",
+      };
     let config =
         defaults || JSON.parse(localStorage.getItem(configKey) || "null"),
       session = null,
@@ -1720,7 +2170,9 @@
         );
         if (!auth.access_token) {
           dlg.close();
-          return alert("Подтвердите адрес по ссылке из письма, затем вернитесь в эту вкладку и войдите.");
+          return alert(
+            "Подтвердите адрес по ссылке из письма, затем вернитесь в эту вкладку и войдите.",
+          );
         }
         let [row] = await api(
           endpoint + "?select=version,workspace",
