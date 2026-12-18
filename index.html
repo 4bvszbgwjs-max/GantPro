@@ -65,29 +65,6 @@
       vertical-align: middle;
       flex: none;
     }
-    aside {
-      background: #162644;
-      color: #acbdd9;
-      width: 66px;
-      display: flex;
-      align-items: center;
-      flex-direction: column;
-      gap: 12px;
-      padding: 18px 0;
-    }
-    aside button {
-      width: 42px;
-      height: 42px;
-    }
-    aside .on,
-    aside button:hover {
-      background: #304872;
-      color: white;
-    }
-    aside svg {
-      width: 21px;
-      height: 21px;
-    }
     .logo {
       background: #3377ff;
       border-radius: 9px;
@@ -120,7 +97,6 @@
       flex-direction: column;
     }
     header,
-    nav,
     .tools,
     footer,
     .flex {
@@ -129,7 +105,6 @@
       gap: 8px;
     }
     header,
-    nav,
     .tools,
     footer {
       padding: 0 22px;
@@ -157,23 +132,6 @@
     }
     .space {
       flex: 1;
-    }
-    nav {
-      height: 43px;
-      gap: 23px;
-      border-bottom: 1px solid var(--line);
-    }
-    nav button {
-      height: 100%;
-      border: 0;
-      border-bottom: 3px solid transparent;
-      border-radius: 0;
-      color: #64738a;
-      padding: 0 3px;
-    }
-    nav button.on {
-      background: white;
-      border-color: var(--blue);
     }
     .tools {
       height: 63px;
@@ -456,7 +414,6 @@
         display: none;
       }
       header,
-      nav,
       .tools,
       footer {
         padding: 0 9px;
@@ -726,6 +683,14 @@
       cursor: pointer;
       text-align: left;
       white-space: nowrap;
+    }
+    .side-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sidebar .nav-item {
+      width: 100%;
     }
     .nav-item svg {
       flex: none;
@@ -1814,6 +1779,11 @@
       .sidebar .search {
         display: none;
       }
+      .side-nav {
+        flex-direction: row;
+        gap: 0;
+        width: 100%;
+      }
       .sidebar .nav-item {
         flex-direction: column;
         gap: 1px;
@@ -2829,7 +2799,7 @@
               esc(n.title) +
               '" onclick="setNav(\'' +
               n.key +
-              "')>" +
+              "')\">" +
               icon(n.icon) +
               '<span class="label">' +
               esc(n.title) +
@@ -5761,12 +5731,14 @@
         "></label>"
       );
     }
-    function panelPicker(labelText, name, optionsHtml) {
+    function panelPicker(labelText, name, optionsHtml, attrs = "") {
       return (
         '<label class="pfield"><span>' +
         esc(labelText) +
         '</span><select name="' +
         name +
+        '" ' +
+        attrs +
         '">' +
         optionsHtml +
         "</select></label>"
@@ -5876,8 +5848,9 @@
                 "Родительская группа",
                 "parent",
                 opt("", "—", x.parent) + groupOptions(x.id),
+                attrs("parent"),
               )) +
-          panelPicker("Цвет", "c", colorOptions) +
+          panelPicker("Цвет", "c", colorOptions, attrs("c")) +
           '<label class="pfield pfield-wide"><span>Описание</span><textarea name="note" rows="4" ' +
           attrs("note") +
           ">" +
@@ -5889,16 +5862,19 @@
           "Тип",
           "type",
           opt("task", "Задача", x.type) + opt("mile", "Веха", x.type),
+          attrs("type"),
         ) +
         panelPicker(
           "Статус",
           "status",
           states.map((s, i) => opt(i, s, state(x))).join(""),
+          attrs("status"),
         ) +
         panelPicker(
           "Приоритет",
           "priority",
           priorities.map((p, i) => opt(i, p, x.priority ?? 0)).join(""),
+          attrs("priority"),
         ) +
         panelField(
           "Исполнитель",
@@ -5945,8 +5921,13 @@
           x.cost,
           attrs("cost") + 'type="number" min="0"',
         ) +
-        panelPicker("Группа", "parent", opt("", "Без группы", x.parent) + groupOptions("")) +
-        panelPicker("Цвет", "c", colorOptions) +
+        panelPicker(
+          "Группа",
+          "parent",
+          opt("", "Без группы", x.parent) + groupOptions(""),
+          attrs("parent"),
+        ) +
+        panelPicker("Цвет", "c", colorOptions, attrs("c")) +
         '<label class="pfield pfield-wide"><span>Описание</span><textarea name="note" rows="4" ' +
         attrs("note") +
         ">" +
@@ -6233,6 +6214,16 @@
         : 0;
       return { i, projects };
     }
+    function archiveRecovery(raw) {
+      recoveryRaw = raw;
+      try {
+        const archiveKey = key + ".recovery";
+        localStorage.setItem(archiveKey, raw);
+        return localStorage.getItem(archiveKey) === raw;
+      } catch {
+        return false;
+      }
+    }
     function loadLocalWorkspace() {
       let raw = null;
       try {
@@ -6250,20 +6241,15 @@
           if (!recovered) throw error;
           db = recovered;
           hadLocalData = true;
+          if (!archiveRecovery(raw)) localStorageReadOnly = true;
           localLoadWarning =
-            "Часть локальных данных повреждена; уцелевшие проекты загружены.";
+            "Часть локальных данных повреждена; уцелевшие проекты загружены." +
+            (localStorageReadOnly
+              ? " Запись в браузер отключена, чтобы сохранить исходные данные."
+              : " Исходные данные сохранены для скачивания в меню «Экспорт».");
         }
       } catch (error) {
-        if (raw) {
-          recoveryRaw = raw;
-          let backup = false;
-          try {
-            const archiveKey = key + ".recovery";
-            localStorage.setItem(archiveKey, raw);
-            backup = localStorage.getItem(archiveKey) === raw;
-          } catch {}
-          if (!backup) localStorageReadOnly = true;
-        }
+        if (raw && !archiveRecovery(raw)) localStorageReadOnly = true;
         localLoadWarning =
           "Не удалось открыть локальные проекты. " +
           (localStorageReadOnly
