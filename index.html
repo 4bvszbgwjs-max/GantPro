@@ -724,7 +724,7 @@
     seed("Публикация сайта", 17, 0, 0, 1, 0, 13);
     const key = "gantpro.v1",
       copy = structuredClone;
-    let db = JSON.parse(localStorage.getItem(key) || "null") || {
+    let db = {
         i: 0,
         projects: [demo],
       },
@@ -760,6 +760,8 @@
       );
     }
     function workDate(date, offset = 0) {
+      if (!Number.isSafeInteger(date) || !Number.isSafeInteger(offset))
+        throw Error("Некорректная дата или длительность");
       if (!P.calendar) return date + offset;
       const direction = offset < 0 ? -1 : 1;
       while (!working(date)) date += direction;
@@ -797,7 +799,10 @@
         if (done.has(task)) return;
         if (pending.has(task)) throw Error("Циклическая зависимость");
         pending.add(task);
-        task.s = P.calendar ? workDate(task.requested ?? task.s) : task.s;
+        const start = P.calendar ? (task.requested ?? task.s) : task.s;
+        if (!validDate(start))
+          throw Error("Дата за пределами допустимого диапазона");
+        task.s = workDate(start);
         for (const id of task.dep) {
           const previous = find(id);
           if (!previous || previous.type === "group")
@@ -1471,7 +1476,7 @@
           .map((t) => "<th>" + t + "</th>")
           .join("") +
         "</tr>" +
-        [...new Set(a.map((x) => x.a))]
+        peopleIn(a)
           .map((name) => {
             let b = a.filter((x) => x.a == name);
             return (
@@ -1482,7 +1487,7 @@
               "</td><td>" +
               number(total(b, (task) => task.h * task.n)) +
               "</td><td>" +
-              number(total(b, hours)) +
+              number(actualHours(a, name)) +
               "</td><td>" +
               number(capacity(name)) +
               "</td>" +
@@ -1545,6 +1550,33 @@
     const priorities = ["Обычный", "Низкий", "Высокий", "Срочный"];
     const hours = (task) =>
       (task.logs || []).reduce((total, entry) => total + entry.hours, 0);
+    function peopleIn(tasks) {
+      return [
+        ...new Set(
+          tasks.flatMap((task) => [
+            task.a,
+            ...(task.logs || []).map((entry) => entry.assignee ?? task.a),
+          ]),
+        ),
+      ].sort();
+    }
+    function actualHours(tasks, person) {
+      return tasks.reduce(
+        (sum, task) =>
+          sum +
+          (task.logs || []).reduce(
+            (hours, entry) =>
+              hours + ((entry.assignee ?? task.a) === person ? entry.hours : 0),
+            0,
+          ),
+        0,
+      );
+    }
+    function assignTask(task, person) {
+      if (task.a === person) return;
+      for (const entry of task.logs || []) entry.assignee ??= task.a;
+      task.a = person;
+    }
     const total = (tasks, number) =>
       tasks.reduce((sum, task) => sum + number(task), 0);
     const overdue = (task) =>
@@ -1692,7 +1724,7 @@
       );
     }
     function roster(tasks) {
-      const people = [...new Set(tasks.map((task) => task.a))].sort();
+      const people = peopleIn(tasks);
       return (
         '<section class="section"><h2>Исполнители проекта</h2>' +
         simpleTable(
@@ -1704,7 +1736,7 @@
               assigned.length,
               assigned.filter((task) => state(task) === 2).length,
               number(total(assigned, (task) => task.n * task.h)),
-              number(total(assigned, hours)),
+              number(actualHours(tasks, person)),
             ];
           }),
         ) +
@@ -1726,7 +1758,7 @@
           logs.map(({ task, entry }) => [
             iso(entry.date),
             taskButton(task),
-            esc(task.a || "—"),
+            esc((entry.assignee ?? task.a) || "—"),
             number(entry.hours),
             esc(entry.note),
             btn(
@@ -1768,6 +1800,7 @@
               id: uid(),
               date: Date.parse(fields.date) / day,
               hours: +fields.hours,
+              assignee: task.a,
               note: fields.note,
             });
           }),
@@ -2053,7 +2086,6 @@
                 parent: f.parent,
                 s: Date.parse(f.s) / day,
                 n: f.type == "mile" ? 0 : +f.n,
-                a: f.a.trim(),
                 p: +f.p,
                 status: +f.taskStatus,
                 h: +f.h,
@@ -2066,6 +2098,7 @@
                     ? []
                     : data.getAll(P.calendar ? "linked" : "dep"),
               });
+            if (!g) assignTask(x, f.a.trim());
             if (!id) T.push(x);
             fold.delete(x.parent);
           }),
@@ -2135,9 +2168,23 @@
         newProject();
         return;
       }
-      db.i = +i;
+      const previous = db.i;
+      db.i = Number(i);
+      try {
+        calc();
+      } catch (error) {
+        db.i = previous;
+        render();
+        return alert(error.message);
+      }
       clearFilter();
-      if (!session) localStorage.setItem(key, JSON.stringify(db));
+      if (!session && !localStorageReadOnly) {
+        try {
+          localStorage.setItem(key, JSON.stringify(db));
+        } catch {
+          report("Не удалось сохранить выбор проекта в браузере");
+        }
+      }
       dlg.close();
       render(true);
     }
@@ -2256,7 +2303,8 @@
           change(() => {
             for (const id of data.getAll("tasks")) {
               const task = find(id);
-              if (fields.assignment === "set") task.a = fields.assignee.trim();
+              if (fields.assignment === "set")
+                assignTask(task, fields.assignee.trim());
               if (fields.status !== "") task.status = Number(fields.status);
               if (fields.priority !== "")
                 task.priority = Number(fields.priority);
@@ -2300,6 +2348,7 @@
               100,
               Math.max(0, Math.round(Number(input.value))),
             );
+          else if (key === "a") assignTask(task, input.value.trim());
           else task[key] = input.value.trim();
         });
       };
@@ -2345,10 +2394,15 @@
         (fields) =>
           change(
             () =>
-              (P.capacity = names.map((name, i) => ({
-                name,
-                hours: +fields["capacity" + i],
-              }))),
+              (P.capacity = [
+                ...(P.capacity || []).filter(
+                  (item) => !names.includes(item.name),
+                ),
+                ...names.map((name, i) => ({
+                  name,
+                  hours: +fields["capacity" + i],
+                })),
+              ]),
           ),
       );
     }
@@ -2477,35 +2531,54 @@
     function exportsMenu() {
       modal(
         "Экспорт и импорт",
-        btn("", "Проект JSON", "download(false)", "wide") +
+        (localLoadWarning
+          ? btn(
+              "",
+              "Скачать данные для восстановления",
+              "downloadRecovery()",
+              "wide",
+            )
+          : "") +
+          btn("", "Проект JSON", "download(false)", "wide") +
           btn("", "Таблица CSV", "download(true)", "wide") +
           btn("", "Печать / PDF", "dlg.close();window.print()", "wide") +
           btn("", "Импорт проекта JSON", "file.click()", "wide"),
       );
     }
+    function downloadRecovery() {
+      const raw = localStorage.getItem(
+        key + (localStorageReadOnly ? "" : ".recovery"),
+      );
+      if (raw) downloadFile(raw, "gantpro-recovery.json", "application/json");
+    }
     function download(csv) {
       let data = csv
-          ? "\ufeff" +
-            [columns, ...leaves.map(values)]
-              .map((row) =>
-                row
-                  .map(
-                    (v) =>
-                      '"' +
-                      String(v)
-                        .replace(/^(?=\s*[=+@-])/, "'")
-                        .replaceAll('"', '""') +
-                      '"',
-                  )
-                  .join(";"),
-              )
-              .join("\r\n")
-          : JSON.stringify(P, null, 2),
-        a = document.createElement("a");
-      a.href = URL.createObjectURL(
-        new Blob([data], { type: csv ? "text/csv" : "application/json" }),
+        ? "\ufeff" +
+          [columns, ...leaves.map(values)]
+            .map((row) =>
+              row
+                .map(
+                  (v) =>
+                    '"' +
+                    String(v)
+                      .replace(/^(?=\s*[=+@-])/, "'")
+                      .replaceAll('"', '""') +
+                    '"',
+                )
+                .join(";"),
+            )
+            .join("\r\n")
+        : JSON.stringify(P, null, 2);
+      downloadFile(
+        data,
+        P.name + (csv ? ".csv" : ".json"),
+        csv ? "text/csv" : "application/json",
       );
-      a.download = P.name + (csv ? ".csv" : ".json");
+    }
+    function downloadFile(data, filename, type) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([data], { type }));
+      a.download = filename;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       dlg.close();
@@ -2523,10 +2596,10 @@
       return Number.isSafeInteger(value) && Math.abs(value - today) <= 36500;
     }
     function validateProject(p, archive = false) {
-      let t = p.tasks,
+      let t = p?.tasks,
         int = Number.isSafeInteger;
       if (
-        typeof p.name != "string" ||
+        typeof p?.name != "string" ||
         (p.calendar &&
           (!Array.isArray(p.calendar.days) ||
             !p.calendar.days.length ||
@@ -2572,9 +2645,10 @@
               (version) => version && int(version.date) && version.data,
             ))) ||
         !Array.isArray(t) ||
-        new Set(t.map((x) => x.id)).size != t.length ||
+        new Set(t.map((x) => x?.id)).size != t.length ||
         !t.every(
           (x) =>
+            x &&
             typeof x.id == "string" &&
             /^[a-z0-9]+$/i.test(x.id) &&
             ["task", "group", "mile"].includes(x.type) &&
@@ -2582,10 +2656,10 @@
               (v) => typeof v == "string",
             ) &&
             (!x.parent ||
-              t.some((y) => y.id === x.parent && y.type == "group")) &&
+              t.some((y) => y?.id === x.parent && y.type == "group")) &&
             Array.isArray(x.dep) &&
             x.dep.every((d) =>
-              t.some((y) => y.id === d && y.type != "group"),
+              t.some((y) => y?.id === d && y.type != "group"),
             ) &&
             validDate(x.s) &&
             (x.requested == null || validDate(x.requested)) &&
@@ -2616,7 +2690,7 @@
                 x.priority >= 0 &&
                 x.priority < priorities.length)) &&
             (x.deadline == null ||
-              (int(x.deadline) && Math.abs(x.deadline - today) < 36500)) &&
+              (int(x.deadline) && validDate(x.deadline))) &&
             (x.logs == null ||
               (Array.isArray(x.logs) &&
                 x.logs.every(
@@ -2624,11 +2698,13 @@
                     entry &&
                     /^[a-z0-9]+$/i.test(entry.id) &&
                     int(entry.date) &&
-                    Math.abs(entry.date - today) < 36500 &&
+                    validDate(entry.date) &&
                     Number.isFinite(entry.hours) &&
                     entry.hours > 0 &&
                     entry.hours <= 24 &&
-                    typeof entry.note === "string",
+                    typeof entry.note === "string" &&
+                    (entry.assignee == null ||
+                      typeof entry.assignee === "string"),
                 ))) &&
             (!x.plan ||
               (Array.isArray(x.plan) &&
@@ -2636,11 +2712,53 @@
                 x.plan.every(int) &&
                 x.plan[1] >= 0 &&
                 x.plan[1] <= 73500 &&
-                Math.abs(x.plan[0] - today) < 36500)),
+                validDate(x.plan[0]))),
         )
       )
         throw Error("Некорректные данные проекта");
+      const tasks = new Map(t.map((task) => [task.id, task]));
+      checkTaskGraph(tasks, (task) => task.dep, "Циклическая зависимость");
+      checkTaskGraph(
+        tasks,
+        (task) => (task.parent ? [task.parent] : []),
+        "Цикл вложенности этапов",
+      );
       p.history?.forEach((version) => validateProject(version.data, true));
+    }
+    function checkTaskGraph(tasks, links, message) {
+      const completed = new Set();
+      for (const root of tasks.keys()) {
+        if (completed.has(root)) continue;
+        const stack = [
+          { id: root, edges: links(tasks.get(root))[Symbol.iterator]() },
+        ];
+        const branch = new Set([root]);
+        while (stack.length) {
+          const current = stack.at(-1),
+            edge = current.edges.next();
+          if (edge.done) {
+            completed.add(current.id);
+            branch.delete(current.id);
+            stack.pop();
+          } else if (branch.has(edge.value)) throw Error(message);
+          else if (!completed.has(edge.value)) {
+            branch.add(edge.value);
+            stack.push({
+              id: edge.value,
+              edges: links(tasks.get(edge.value))[Symbol.iterator](),
+            });
+          }
+        }
+      }
+    }
+    function validateWorkspace(workspace) {
+      if (
+        !Array.isArray(workspace?.projects) ||
+        !Number.isInteger(workspace.i) ||
+        !workspace.projects[workspace.i]
+      )
+        throw Error("Некорректные данные рабочего пространства");
+      workspace.projects.forEach((project) => validateProject(project));
     }
     function importProject(p) {
       validateProject(p);
@@ -2652,6 +2770,8 @@
     dlg.addEventListener("close", () => {
       if (!dlg.open) dlg.innerHTML = "";
     });
+    let localStorageReadOnly = false,
+      localLoadWarning = "";
     const configKey = "gant.supabase",
       defaults = {
         url: "https://mhtvnnjkyeiuzoiuiymp.supabase.co",
@@ -2668,7 +2788,8 @@
       syncText = "",
       timer,
       refresh;
-    const label = () => (session ? syncText : "Хранение в браузере");
+    const label = () =>
+      session ? syncText : localLoadWarning || "Хранение в браузере";
     function report(text) {
       syncText = text;
       let el = $("#sync");
@@ -2789,22 +2910,19 @@
           i: 0,
           projects: [{ name: "Новый проект", tasks: [] }],
         };
-        if (!Number.isInteger(next.i) || !next.projects[next.i])
-          throw Error("Неверные данные");
-        next.projects.forEach(project => validateProject(project));
+        validateWorkspace(next);
+        checkWorkspaceSchedule(next);
         if (!submit.isConnected || !dlg.open) return;
         localDB = db;
         session = auth;
         revision = row?.version;
+        pendingVersion = null;
         conflict = dirty = false;
         syncText = row ? "Supabase · Сохранено" : "Supabase · Новый проект";
         replaceDB(next);
         scheduleRefresh();
         readDrafts();
-        if (
-          recoverable.length === 1 &&
-          recoverable[0].version === (revision ?? null)
-        )
+        if (recoverable.length === 1 && draftMatches(recoverable[0]))
           recoverDraft(0);
         account();
       } catch (e) {
@@ -2813,29 +2931,42 @@
         submit.disabled = false;
       }
     }
-    function scheduleRefresh() {
+    function scheduleRefresh(
+      delay = Math.max(30, session.expires_in - 120) * 1000,
+    ) {
       const current = session;
-      refresh = setTimeout(
-        async () => {
-          try {
-            let updated = await api(
-              "/auth/v1/token?grant_type=refresh_token",
-              "POST",
-              { refresh_token: current.refresh_token },
-            );
-            if (session === current) {
-              session = updated;
-              scheduleRefresh();
-            }
-          } catch {
-            if (session === current)
-              report("Войдите заново · Проверьте сохранение");
-          }
-        },
-        Math.max(30, session.expires_in - 120) * 1000,
+      clearTimeout(refresh);
+      refresh = setTimeout(async () => {
+        if (session !== current) return;
+        try {
+          const updated = await api(
+            "/auth/v1/token?grant_type=refresh_token",
+            "POST",
+            { refresh_token: current.refresh_token },
+          );
+          if (session !== current) return;
+          session = updated;
+          scheduleRefresh();
+          if (dirty) sync();
+        } catch (error) {
+          if (session !== current) return;
+          if (networkError(error)) {
+            report("Ожидание сети · Восстановление сеанса");
+            scheduleRefresh(15000);
+          } else report("Войдите заново · Проверьте сохранение");
+        }
+      }, delay);
+    }
+    function networkError(error) {
+      return (
+        error instanceof TypeError ||
+        error.name === "TimeoutError" ||
+        error.status >= 500 ||
+        error.status === 429
       );
     }
     const writer = crypto.randomUUID();
+    let pendingVersion = null;
     let recoverable = [],
       draftStored = false,
       retry = null,
@@ -2849,6 +2980,7 @@
         JSON.stringify({
           workspace: db,
           version: revision ?? null,
+          pendingVersion,
           time: Date.now(),
         }),
       );
@@ -2861,12 +2993,7 @@
           try {
             const raw = localStorage.getItem(key),
               draft = JSON.parse(raw);
-            draft.workspace.projects.forEach(project => validateProject(project));
-            if (
-              !Number.isInteger(draft.workspace.i) ||
-              !draft.workspace.projects[draft.workspace.i]
-            )
-              return [];
+            validateWorkspace(draft.workspace);
             return [{ ...draft, key, raw }];
           } catch {
             return [];
@@ -2878,13 +3005,18 @@
       if (localStorage.getItem(draft.key) === draft.raw)
         localStorage.removeItem(draft.key);
     }
+    function draftMatches(draft) {
+      return (
+        draft.version === (revision ?? null) ||
+        Boolean(revision && draft.pendingVersion === revision)
+      );
+    }
     function recoverDraft(index) {
       if (dirty || saving)
         return alert("Сначала завершите текущее сохранение.");
       const draft = recoverable[index];
       if (!draft) return;
-      if (draft.version !== (revision ?? null))
-        return compareVersions(draft.workspace, draft);
+      if (!draftMatches(draft)) return compareVersions(draft.workspace, draft);
       const old = db;
       try {
         db = copy(draft.workspace);
@@ -2910,6 +3042,7 @@
         );
         if (session !== current) return;
         const remote = row?.workspace;
+        if (remote) validateWorkspace(remote);
         const summary = (workspace) =>
           "<ul>" +
           (workspace?.projects || [])
@@ -2945,6 +3078,7 @@
                 })),
               );
               revision = row?.version;
+              pendingVersion = null;
               conflict = false;
               calc();
               persist();
@@ -2968,7 +3102,10 @@
     }
 
     function persist() {
-      if (!session) return localStorage.setItem(key, JSON.stringify(db));
+      if (!session) {
+        if (localStorageReadOnly) throw Error(localLoadWarning);
+        return localStorage.setItem(key, JSON.stringify(db));
+      }
       writeDraft();
       dirty = true;
       clearTimeout(timer);
@@ -2983,10 +3120,23 @@
       if (!session || !dirty || saving || conflict) return;
       clearTimeout(retry);
       saving = true;
-      dirty = false;
-      let version = crypto.randomUUID();
       try {
-        let rows = await api(
+        if (pendingVersion) {
+          const [current] = await api(
+            endpoint + "?select=version",
+            "GET",
+            undefined,
+            session.access_token,
+          );
+          if (current?.version === pendingVersion) revision = pendingVersion;
+          else if ((current?.version ?? null) !== (revision ?? null))
+            throw Object.assign(Error("Конфликт версий"), { status: 409 });
+        }
+        const version = crypto.randomUUID();
+        pendingVersion = version;
+        writeDraft();
+        dirty = false;
+        const rows = await api(
           endpoint +
             (revision ? "?version=eq." + encodeURIComponent(revision) : ""),
           revision ? "PATCH" : "POST",
@@ -2998,6 +3148,7 @@
           throw Error("Конфликт версий");
         }
         revision = version;
+        pendingVersion = null;
         retrySeconds = 2;
         if (dirty) writeDraft();
         else {
@@ -3015,13 +3166,7 @@
             : "Ошибка сохранения · Откройте облако",
         );
         saving = false;
-        if (
-          !conflict &&
-          (e instanceof TypeError ||
-            e.name === "TimeoutError" ||
-            e.status >= 500 ||
-            e.status === 429)
-        ) {
+        if (!conflict && networkError(e)) {
           retry = setTimeout(sync, retrySeconds * 1000);
           retrySeconds = Math.min(60, retrySeconds * 2);
         }
@@ -3082,6 +3227,7 @@
         session.access_token,
       ).catch(() => {});
       session = null;
+      pendingVersion = null;
       draftStored = dirty = conflict = false;
       replaceDB(localDB);
     }
@@ -3270,6 +3416,51 @@
       });
     }
 
+    function checkWorkspaceSchedule(workspace) {
+      const previous = db;
+      const selection = workspace.i;
+      try {
+        db = workspace;
+        for (let index = 0; index < workspace.projects.length; index++) {
+          workspace.i = index;
+          calc();
+        }
+      } finally {
+        workspace.i = selection;
+        db = previous;
+        calc();
+      }
+    }
+    function loadLocalWorkspace() {
+      let raw;
+      try {
+        raw = localStorage.getItem(key);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        validateWorkspace(saved);
+        checkWorkspaceSchedule(saved);
+        db = saved;
+      } catch (error) {
+        if (raw) {
+          let backup;
+          try {
+            const archiveKey = key + ".recovery";
+            if (!localStorage.getItem(archiveKey))
+              localStorage.setItem(archiveKey, raw);
+            backup = localStorage.getItem(archiveKey) === raw;
+          } catch {}
+          if (!backup) localStorageReadOnly = true;
+        }
+        localLoadWarning =
+          "Не удалось открыть локальные проекты. " +
+          (localStorageReadOnly
+            ? "Запись в браузер отключена, чтобы сохранить исходные данные."
+            : raw
+              ? "Исходные данные сохранены для скачивания в меню «Экспорт»."
+              : "Проверьте доступ к хранилищу браузера.");
+      }
+    }
+    loadLocalWorkspace();
     render();
   </script>
 </html>
