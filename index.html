@@ -668,7 +668,7 @@
       try {
         fn();
         calc();
-        localStorage.setItem(key, JSON.stringify(db));
+        persist();
       } catch (e) {
         db = old;
         calc();
@@ -685,7 +685,7 @@
       if (a.length) {
         b.push(copy(db));
         db = a.pop();
-        localStorage.setItem(key, JSON.stringify(db));
+        persist();
         clearFilter();
         render();
       }
@@ -804,7 +804,9 @@
         filtered.filter((x) => x.p == 100).length +
         "</span><span>Прогресс: " +
         progress(filtered) +
-        "%</span><div class=space></div>Хранение в браузере</footer></main>";
+        "%</span><div class=space></div><span id=sync>" +
+        esc(label()) +
+        "</span></footer></main>";
       v = $("#view");
       v.innerHTML =
         tab == 1
@@ -1426,7 +1428,7 @@
       }
       db.i = +i;
       clearFilter();
-      localStorage.setItem(key, JSON.stringify(db));
+      if (!session) localStorage.setItem(key, JSON.stringify(db));
       dlg.close();
       render(true);
     }
@@ -1503,7 +1505,7 @@
     function help() {
       modal(
         "Как работать",
-        "<div class=wide>Нажмите на название или полосу, чтобы открыть задачу. Перетащите полосу для переноса или её правый край для изменения длительности.<p>Создайте этап через выбор типа новой задачи. Укажите его в карточках вложенных задач. Веха занимает одну дату без трудозатрат.</p><p>Связанные задачи начинаются не раньше следующего календарного дня после завершения предшественников. Перенос назад вручную. На доске перетащите карточку между колонками.</p>Данные сохраняются в браузере. Для отправки копии в GitHub выберите «Облако». Регулярно сохраняйте проект через Экспорт → JSON.</div>",
+        "<div class=wide>Нажмите на название или полосу, чтобы открыть задачу. Перетащите полосу для переноса или её правый край для изменения длительности.<p>Создайте этап через выбор типа новой задачи. Укажите его в карточках вложенных задач. Веха занимает одну дату без трудозатрат.</p><p>Связанные задачи начинаются не раньше следующего календарного дня после завершения предшественников. Перенос назад вручную. На доске перетащите карточку между колонками.</p>Данные сохраняются в браузере. После входа в Supabase проекты аккаунта сохраняются автоматически. Регулярно сохраняйте проект через Экспорт → JSON.</div>",
       );
     }
     function exportsMenu() {
@@ -1551,7 +1553,7 @@
         file.value = "";
       }
     };
-    function importProject(p) {
+    function validateProject(p) {
       let t = p.tasks,
         int = Number.isSafeInteger;
       if (
@@ -1592,12 +1594,279 @@
         )
       )
         throw Error();
+    }
+    function importProject(p) {
+      validateProject(p);
       clearFilter();
       change(() => (db.i = db.projects.push(p) - 1));
     }
+    if (location.hash.includes("access_token=")) history.replaceState(null,"",location.pathname);
+    dlg.addEventListener("close",()=>{if(!dlg.open)dlg.innerHTML=""});
+    const configKey = "gant.supabase",
+      defaults = null;
+    let config =
+        defaults || JSON.parse(localStorage.getItem(configKey) || "null"),
+      session = null,
+      revision = null,
+      localDB,
+      dirty = false,
+      saving = false,
+      conflict = false,
+      syncText = "",
+      timer,
+      refresh;
+    const label = () => (session ? syncText : "Хранение в браузере");
+    function report(text) {
+      syncText = text;
+      let el = $("#sync");
+      if (el) el.textContent = label();
+    }
+    function cloud() {
+      if (session) return account();
+      if (!config)
+        return modal(
+          "Настройка Supabase",
+          '<div class=wide>Сначала выполните <a href="https://github.com/4bvszbgwjs-max/GantPro/blob/main/supabase.sql" target="_blank" rel="noopener">SQL из репозитория</a> в новом проекте Supabase. Укажите только публичные параметры своего проекта.</div>' +
+            field("Project URL", "url", "", "url", "required", "wide") +
+            field("Publishable key", "pk", "", "text", "required", "wide"),
+          (f) => {
+            let url = f.url.trim().replace(/\/$/, "");
+            if (
+              !/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url) ||
+              !/^sb_publishable_[\w-]+$/.test(f.pk.trim())
+            )
+              return alert("Нужны URL проекта и ключ sb_publishable_…");
+            config = { url, pk: f.pk.trim() };
+            localStorage.setItem(configKey, JSON.stringify(config));
+            cloud();
+          },
+          btn("", "Копии GitHub", "legacy()", ""),
+          "Продолжить",
+        );
+      modal(
+        "Supabase · Вход",
+        "<small class=wide>" +
+          esc(config.url) +
+          "</small>" +
+          field(
+            "Эл. почта",
+            "email",
+            "",
+            "email",
+            "required autocomplete=username",
+            "wide",
+          ) +
+          field(
+            "Пароль",
+            "password",
+            "",
+            "password",
+            "required autocomplete=current-password",
+            "wide",
+          ) +
+          "<label class=wide>Действие<select name=mode><option value=login>Войти</option><option value=signup>Зарегистрироваться</option></select></label><small class=wide>Сеанс до перезагрузки страницы. Локальные проекты остаются отдельно.</small>" +
+          btn("", "Копии GitHub", "legacy()", "") +
+          (defaults ? "" : btn("", "Другой сервер", "resetConfig()", "")),
+        login,
+        "",
+        "Продолжить",
+      );
+    }
+    function resetConfig() {
+      localStorage.removeItem(configKey);
+      config = null;
+      cloud();
+    }
+    async function api(path, method = "GET", body, token) {
+      const headers = { apikey: config.pk, "Content-Type": "application/json" };
+      if (token) headers.Authorization = "Bearer " + token;
+      if (method == "PATCH" || (path.startsWith("/rest") && method == "POST"))
+        headers.Prefer = "return=representation";
+      const r = await fetch(config.url + path, {
+        method,
+        headers,
+        body: JSON.stringify(body),
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!r.ok) {
+        let e = await r.json().catch(() => ({}));
+        throw Error(e.msg || e.message || "HTTP " + r.status);
+      }
+      return r.status === 204 ? null : r.json();
+    }
+    const endpoint = "/rest/v1/gant_workspaces";
+    function replaceDB(next) {
+      db = next;
+      undo = [];
+      redo = [];
+      clearFilter();
+      dlg.close();
+      render(true);
+    }
+    async function login(f) {
+      const submit = $("form button.primary");
+      submit.disabled = true;
+      try {
+        let auth = await api(
+          "/auth/v1/" +
+            (f.mode == "signup"
+              ? "signup?redirect_to=" +
+                encodeURIComponent(location.origin + location.pathname)
+              : "token?grant_type=password"),
+          "POST",
+          { email: f.email.trim(), password: f.password },
+        );
+        if (!auth.access_token) {
+          dlg.close();
+          return alert("Проверьте почту, подтвердите адрес и войдите.");
+        }
+        let [row] = await api(
+          endpoint + "?select=version,workspace",
+          "GET",
+          undefined,
+          auth.access_token,
+        );
+        let next = row?.workspace || {
+          i: 0,
+          projects: [{ name: "Новый проект", tasks: [] }],
+        };
+        if (!Number.isInteger(next.i) || !next.projects[next.i])
+          throw Error("Неверные данные");
+        next.projects.forEach(validateProject);
+        if (!submit.isConnected || !dlg.open) return;
+        localDB = db;
+        session = auth;
+        revision = row?.version;
+        conflict = dirty = false;
+        syncText = row ? "Supabase · Сохранено" : "Supabase · Новый проект";
+        replaceDB(next);
+        scheduleRefresh();
+        account();
+      } catch (e) {
+        alert("Вход не выполнен. " + e.message);
+      } finally {
+        submit.disabled = false;
+      }
+    }
+    function scheduleRefresh() {
+      const current = session;
+      refresh = setTimeout(
+        async () => {
+          try {
+            let updated = await api(
+              "/auth/v1/token?grant_type=refresh_token",
+              "POST",
+              { refresh_token: current.refresh_token },
+            );
+            if (session === current) {
+              session = updated;
+              scheduleRefresh();
+            }
+          } catch {
+            if (session === current)
+              report("Войдите заново · Проверьте сохранение");
+          }
+        },
+        Math.max(30, session.expires_in - 120) * 1000,
+      );
+    }
+    function persist() {
+      if (!session) return localStorage.setItem(key, JSON.stringify(db));
+      dirty = true;
+      clearTimeout(timer);
+      if (!conflict) {
+        report("Supabase · Сохранение…");
+        timer = setTimeout(sync, 550);
+      }
+    }
+    async function sync() {
+      if (!session || !dirty || saving || conflict) return;
+      saving = true;
+      dirty = false;
+      let version = crypto.randomUUID();
+      try {
+        let rows = await api(
+          endpoint +
+            (revision ? "?version=eq." + encodeURIComponent(revision) : ""),
+          revision ? "PATCH" : "POST",
+          { workspace: db, version },
+          session.access_token,
+        );
+        if (rows[0]?.version !== version) {
+          conflict = true;
+          throw Error("Конфликт версий");
+        }
+        revision = version;
+        if (!dirty) report("Supabase · Сохранено");
+      } catch (e) {
+        dirty = true;
+        clearTimeout(timer);
+        report(
+          conflict
+            ? "Конфликт версий · Откройте облако"
+            : "Ошибка сохранения · Откройте облако",
+        );
+        saving = false;
+        return;
+      }
+      saving = false;
+      if (dirty) sync();
+    }
+    function account() {
+      modal(
+        "Мои проекты · Supabase",
+        "<strong class=wide>" +
+          esc(session.user.email) +
+          "</strong><div class=wide>" +
+          esc(syncText) +
+          "</div>" +
+          "<small class=wide>Изменения всех облачных проектов сохраняются автоматически. Для открытия свежих данных с другого устройства выйдите и войдите снова.</small>" +
+          (dirty
+            ? "<div class=wide>Перед выходом сохраните изменения через экспорт JSON. При конфликте повторный вход загрузит версию с сервера.</div>" +
+              (!conflict
+                ? btn("", "Повторить сохранение", "dlg.close();sync()", "wide")
+                : "")
+            : "") +
+          "<div class=wide>Скопировать из этого браузера в аккаунт</div>" +
+          localDB.projects
+            .map((p, i) =>
+              btn("plus", esc(p.name), "copyLocal(" + i + ")", "wide"),
+            )
+            .join("") +
+          btn("", "Выйти", "logout()", "wide"),
+      );
+    }
+    function copyLocal(i) {
+      change(() => (db.i = db.projects.push(copy(localDB.projects[i])) - 1));
+    }
+    function logout() {
+      if (saving) return alert("Идёт сохранение");
+      if (dirty && !confirm("Несохранённые изменения будут потеряны. Выйти?"))
+        return;
+      clearTimeout(timer);
+      clearTimeout(refresh);
+      api(
+        "/auth/v1/logout?scope=local",
+        "POST",
+        undefined,
+        session.access_token,
+      ).catch(() => {});
+      session = null;
+      dirty = conflict = false;
+      replaceDB(localDB);
+    }
+    window.addEventListener("beforeunload", (e) => {
+      if (dirty || saving) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
+
     let vault = null,
       busy = false;
-    function cloud() {
+    function legacy() {
       if (busy) return;
       if (vault) return cloudMenu();
       modal(
@@ -1724,7 +1993,7 @@
             )
             .join("") || "Пока нет копий") +
           "</div>" +
-          btn("", "Обновить", "cloud()", "") +
+          btn("", "Обновить", "legacy()", "") +
           btn("", "Отключить", "vault=null;copies=[];dlg.close()", ""),
       );
     }
