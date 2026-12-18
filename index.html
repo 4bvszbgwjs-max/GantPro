@@ -589,6 +589,20 @@
     .hide-weekends .weekend {
       background: transparent;
     }
+    dialog details {
+      min-width: 0;
+      border-top: 1px solid var(--line);
+      padding: 8px 0;
+    }
+    dialog details input[type="checkbox"] {
+      width: auto;
+    }
+    td[tabindex] {
+      cursor: text;
+    }
+    td input {
+      max-width: 100%;
+    }
   </style>
   <div id="app"></div>
   <dialog id="dlg"></dialog>
@@ -730,43 +744,222 @@
       T,
       leaves,
       find = (id) => T.find((x) => x.id === id),
-      end = (x) => x.s + Math.max(1, x.n) - 1;
+      taskEnds = new Map(),
+      end = (x) => taskEnds.get(x.id) ?? x.s + Math.max(1, x.n) - 1;
+    const relationLabels = {
+      FS: "Окончание → начало",
+      SS: "Начало → начало",
+      FF: "Окончание → окончание",
+      SF: "Начало → окончание",
+    };
+    function working(date) {
+      return (
+        !P.calendar ||
+        (P.calendar.days.includes(new Date(date * day).getUTCDay()) &&
+          !P.calendar.exceptions.includes(date))
+      );
+    }
+    function workDate(date, offset = 0) {
+      if (!P.calendar) return date + offset;
+      const direction = offset < 0 ? -1 : 1;
+      while (!working(date)) date += direction;
+      for (let count = Math.abs(offset); count; count--) {
+        do {
+          date += direction;
+        } while (!working(date));
+      }
+      return date;
+    }
+    function requirement(task, previous, id) {
+      const { type = "FS", lag = 0 } = task.relations?.[id] || {};
+      const anchor = type.startsWith("F") ? end(previous) : previous.s;
+      const offset =
+        lag +
+        (type === "FS" ? 1 : 0) -
+        (type.endsWith("F") ? Math.max(0, task.n - 1) : 0);
+      return workDate(anchor, offset);
+    }
+    function depth(task) {
+      let count = 0;
+      for (let parent = find(task.parent); parent; parent = find(parent.parent))
+        count++;
+      return count;
+    }
     function calc() {
       P = db.projects[db.i];
       T = P.tasks;
-      leaves = T.filter((x) => x.type != "group");
-      let done = new Set(),
-        stack = new Set();
-      function visit(x) {
-        if (done.has(x)) return;
-        if (stack.has(x)) throw Error("Циклическая зависимость");
-        stack.add(x);
-        for (let id of x.dep) {
-          let y = find(id);
-          visit(y);
-          x.s = Math.max(x.s, end(y) + 1);
+      leaves = T.filter((task) => task.type !== "group");
+      const ends = new Map(),
+        pending = new Set(),
+        done = new Set();
+      taskEnds = ends;
+      function visit(task) {
+        if (done.has(task)) return;
+        if (pending.has(task)) throw Error("Циклическая зависимость");
+        pending.add(task);
+        task.s = P.calendar ? workDate(task.requested ?? task.s) : task.s;
+        for (const id of task.dep) {
+          const previous = find(id);
+          if (!previous || previous.type === "group")
+            throw Error("Связь указывает на недоступную задачу");
+          visit(previous);
+          task.s = Math.max(task.s, requirement(task, previous, id));
         }
-        if (Math.abs(x.s - today) > 36500)
+        if (!Number.isSafeInteger(task.s) || Math.abs(task.s - today) > 36500)
           throw Error("Дата за пределами допустимого диапазона");
-        stack.delete(x);
-        done.add(x);
+        ends.set(task.id, workDate(task.s, Math.max(0, task.n - 1)));
+        pending.delete(task);
+        done.add(task);
       }
       leaves.forEach(visit);
-      for (let g of T.filter((x) => x.type == "group")) {
-        let a = leaves.filter((x) => x.parent == g.id);
-        g.s = a.length ? Math.min(...a.map((x) => x.s)) : today;
-        g.n = a.length ? Math.max(...a.map(end)) - g.s + 1 : 1;
-        g.p = progress(a);
+      function summarize(task) {
+        if (task.type !== "group") return [task];
+        if (pending.has(task)) throw Error("Этап не может содержать сам себя");
+        pending.add(task);
+        const children = T.filter((item) => item.parent === task.id);
+        const descendants = children.flatMap(summarize);
+        pending.delete(task);
+        task.s = descendants.length
+          ? Math.min(...descendants.map((item) => item.s))
+          : today;
+        task.n = descendants.length
+          ? Math.max(...descendants.map(end)) - task.s + 1
+          : 1;
+        task.p = progress(descendants);
+        return descendants;
       }
+      for (const task of T) {
+        if (task.parent && find(task.parent)?.type !== "group")
+          throw Error("Этап недоступен");
+        const seen = new Set([task.id]);
+        for (
+          let parent = find(task.parent);
+          parent;
+          parent = find(parent.parent)
+        ) {
+          if (seen.has(parent.id))
+            throw Error("Этап не может содержать сам себя");
+          seen.add(parent.id);
+        }
+      }
+      T.filter((task) => !task.parent).forEach(summarize);
+    }
+    function calendarSettings() {
+      const calendar = P.calendar || { days: [1, 2, 3, 4, 5], exceptions: [] };
+      modal(
+        "Рабочий календарь",
+        select(
+          "Режим",
+          "mode",
+          opt(
+            "legacy",
+            "Календарные дни · старый режим",
+            P.calendar ? "work" : "legacy",
+          ) +
+            opt(
+              "work",
+              "Автопланирование по рабочим дням",
+              P.calendar ? "work" : "legacy",
+            ),
+          "",
+          "wide",
+        ) +
+          select(
+            "Рабочие дни",
+            "days",
+            ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
+              .map((label, i) =>
+                opt(i, label, calendar.days.includes(i) ? i : -1),
+              )
+              .join(""),
+            "multiple size=7",
+          ) +
+          "<label>Нерабочие даты (ГГГГ-ММ-ДД, по одной на строку)<textarea name=exceptions>" +
+          calendar.exceptions.map(iso).join("\n") +
+          "</textarea></label>",
+        (fields, data) =>
+          change(() => {
+            if (fields.mode === "legacy") {
+              if (
+                P.calendar &&
+                leaves.some((task) =>
+                  task.dep.some((id) => {
+                    const link = task.relations?.[id];
+                    return link && (link.type !== "FS" || link.lag);
+                  }),
+                )
+              )
+                throw Error(
+                  "Для расширенных связей нужен режим автопланирования",
+                );
+              delete P.calendar;
+              return;
+            }
+            const days = data.getAll("days").map(Number);
+            const exceptions = fields.exceptions
+              .split(/\s+/)
+              .filter(Boolean)
+              .map((value) => {
+                const date = Date.parse(value) / day;
+                if (
+                  !Number.isSafeInteger(date) ||
+                  iso(date) !== value ||
+                  Math.abs(date - today) > 36500
+                )
+                  throw Error("Проверьте даты исключений");
+                return date;
+              });
+            if (!days.length) throw Error("Выберите хотя бы один рабочий день");
+            leaves.forEach((task) => (task.requested ??= task.s));
+            P.calendar = { days, exceptions: [...new Set(exceptions)] };
+          }),
+      );
+    }
+    function relationFields(task) {
+      return leaves
+        .filter((item) => item !== task)
+        .map((previous) => {
+          const link = task.relations?.[previous.id] || { type: "FS", lag: 0 };
+          return (
+            "<details class=wide " +
+            (task.dep.includes(previous.id) ? "open" : "") +
+            "><summary>" +
+            esc(previous.name) +
+            "</summary>" +
+            '<label><input type=checkbox name=linked value="' +
+            previous.id +
+            '" ' +
+            (task.dep.includes(previous.id) ? "checked" : "") +
+            ">Связать</label>" +
+            select(
+              "Тип связи",
+              "type" + previous.id,
+              Object.entries(relationLabels)
+                .map(([id, label]) => opt(id, label, link.type))
+                .join(""),
+            ) +
+            field(
+              "Лаг, рабочих дней",
+              "lag" + previous.id,
+              link.lag,
+              "number",
+              "min=-365 max=365 required",
+            ) +
+            "</details>"
+          );
+        })
+        .join("");
     }
     const progress = (a) =>
         Math.round(a.reduce((s, x) => s + x.p, 0) / (a.length || 1)),
-      state = (x) => (x.p == 100 ? 2 : x.p ? 1 : 0);
+      state = (x) => x.status ?? (x.p == 100 ? 2 : x.p ? 1 : 0);
     function change(fn) {
       let old = copy(db);
       try {
         fn();
         calc();
+        if (old.i === db.i && old.projects.length === db.projects.length)
+          remember(P, old.projects[old.i]);
         persist();
       } catch (e) {
         db = old;
@@ -781,13 +974,21 @@
       render();
     }
     function back(a, b) {
-      if (a.length) {
-        b.push(copy(db));
-        db = a.pop();
+      if (!a.length) return;
+      const previous = db;
+      try {
+        db = a.at(-1);
+        calc();
         persist();
-        clearFilter();
-        render();
+      } catch (error) {
+        db = previous;
+        calc();
+        return alert(error.message);
       }
+      a.pop();
+      b.push(previous);
+      clearFilter();
+      render();
     }
     function clearFilter() {
       q = who = status = priorityFilter = "";
@@ -832,23 +1033,21 @@
             (!status || state(x) == status) &&
             (!priorityFilter || (x.priority ?? 0) === Number(priorityFilter)) &&
             (!lateOnly || overdue(x)) &&
-            (tab || chartView.completed || x.p < 100) &&
+            (tab || chartView.completed || state(x) !== 2) &&
             (x.name + " " + x.a + " " + x.note)
               .toLowerCase()
               .includes(q.toLowerCase()),
         );
-      shown = T.filter((x) => !x.parent)
-        .flatMap((x) =>
-          x.type == "group"
-            ? [
-                active && !filtered.some((y) => y.parent == x.id) ? null : x,
-                ...(fold.has(x.id)
-                  ? []
-                  : filtered.filter((y) => y.parent == x.id)),
-              ]
-            : [filtered.includes(x) ? x : null],
-        )
-        .filter(Boolean);
+      function visibleBranch(task) {
+        if (task.type !== "group") return filtered.includes(task) ? [task] : [];
+        const children = T.filter((item) => item.parent === task.id).flatMap(
+          visibleBranch,
+        );
+        return active && !children.length
+          ? []
+          : [task, ...(fold.has(task.id) && !active ? [] : children)];
+      }
+      shown = T.filter((task) => !task.parent).flatMap(visibleBranch);
       let icons = [
           "chart",
           "board",
@@ -900,6 +1099,7 @@
           active ? "on" : "flat",
         ) +
         btn("search", "", "filters()", "flat", "Поиск") +
+        btn("", "Массовое изменение", "bulkEdit()") +
         (active ? btn("", "Сбросить", "clearFilter();render()") : "") +
         "<div class=space></div>" +
         (!tab
@@ -919,7 +1119,7 @@
         "</div><div id=view></div><footer>Задач: " +
         filtered.length +
         "<span>Выполнено: " +
-        filtered.filter((x) => x.p == 100).length +
+        filtered.filter((x) => state(x) === 2).length +
         "</span><span>Прогресс: " +
         progress(filtered) +
         "%</span><div class=space></div><span id=sync>" +
@@ -954,7 +1154,7 @@
         last = Math.max(
           today,
           ...T.map((x) =>
-            Math.max(end(x), base && x.plan ? x.plan[0] + x.plan[1] : x.s),
+            Math.max(end(x), base && x.plan ? x.plan[0] + x.plan[1] - 1 : x.s),
           ),
         );
       origin = first - 2;
@@ -1001,7 +1201,7 @@
               ? "today"
               : chartView.weekends &&
                   steps == 1 &&
-                  [6, 0].includes(date.getUTCDay())
+                  (P.calendar ? !working(d) : [6, 0].includes(date.getUTCDay()))
                 ? "weekend"
                 : "") +
             '" style="left:' +
@@ -1018,7 +1218,7 @@
         danger.add(x);
         x.dep
           .map(find)
-          .filter((y) => end(y) + 1 == x.s)
+          .filter((y) => requirement(x, y, y.id) === x.s)
           .forEach(mark);
       }
       if (critical)
@@ -1032,12 +1232,16 @@
               m = x.type == "mile",
               c = danger.has(x) ? "#e64152" : colors[x.c],
               l = (x.s - origin) * D + (m ? D / 2 - 8 : 2),
-              width = m ? 16 : Math.max(4, x.n * D - 4),
+              width = m ? 16 : Math.max(4, (end(x) - x.s + 1) * D - 4),
               fn = "edit('" + x.id + "')";
             for (let y of x.dep.map(find)) {
               let j = shown.indexOf(y);
               if (j < 0) continue;
-              let a = (end(y) + 1 - origin) * D - 2,
+              const relation = x.relations?.[y.id]?.type || "FS";
+              const target = relation.endsWith("F") ? l + width : l;
+              let a = relation.startsWith("F")
+                  ? (end(y) + 1 - origin) * D - 2
+                  : (y.s - origin) * D + 2,
                 b = j * 46 + 23,
                 z = i * 46 + 23,
                 u = b + Math.sign(z - b) * 22;
@@ -1049,11 +1253,11 @@
                 "h7 V" +
                 u +
                 " H" +
-                (l - 9) +
+                (target - 9) +
                 " V" +
                 z +
                 " H" +
-                (l - 2) +
+                (target - 2) +
                 '" fill="none" stroke="#8293ad" stroke-width="1.4" marker-end="url(#arrow)"/>';
             }
             let bar =
@@ -1099,7 +1303,7 @@
               '"><div class=left><div>' +
               (i + 1) +
               '</div><div style="padding-left:' +
-              (x.parent ? 30 : 10) +
+              (10 + Math.min(depth(x), 6) * 16) +
               'px;gap:7px">' +
               (g
                 ? btn("", fold.has(x.id) ? "▸" : "▾", "toggle('" + x.id + "')")
@@ -1191,7 +1395,15 @@
         el.onpointermove = null;
         if (delta)
           change(() => {
-            if (resize) x.n = Math.min(3650, Math.max(1, x.n + delta));
+            if (resize) {
+              if (!P.calendar) x.n = Math.min(3650, Math.max(1, x.n + delta));
+              else {
+                let count = 0;
+                for (let date = x.s; date <= end(x) + delta; date++)
+                  if (working(date)) count++;
+                x.n = Math.min(3650, Math.max(1, count));
+              }
+            } else if (P.calendar) x.requested = x.s + delta;
             else x.s += delta;
           });
         else edit(id);
@@ -1244,15 +1456,16 @@
     function drop(e, i) {
       e.preventDefault();
       let x = find(e.dataTransfer.getData("text/plain"));
-      if (x && x.type != "group")
-        change(() => (x.p = [0, state(x) == 1 ? x.p : 50, 100][i]));
+      if (x && x.type != "group") change(() => (x.status = i));
     }
     function resources(a) {
       let start = a.length ? Math.min(...a.map((x) => x.s)) : today,
         n = Math.min(366, Math.max(14, Math.max(...a.map(end)) - start + 1)),
         days = Array.from({ length: n }, (_, i) => start + i);
       return (
-        '<p style="padding-left:16px">Часы в день · Красным отмечено больше 8 ч · До 366 дней с начала периода</p><table><tr><th>Исполнитель</th><th>Всего</th>' +
+        '<p style="padding-left:16px">В ячейках — плановые часы в день · Красным отмечено превышение доступности · До 366 дней с начала периода</p>' +
+        btn("", "Доступность", "editCapacity()") +
+        "<table><tr><th>Исполнитель</th><th>План, ч</th><th>Факт, ч</th><th>Доступность, ч/день</th>" +
         days
           .map(short)
           .map((t) => "<th>" + t + "</th>")
@@ -1267,17 +1480,23 @@
               " " +
               esc(name || "Без исполнителя") +
               "</td><td>" +
-              b.reduce((s, x) => s + x.h * x.n, 0) +
-              " ч</td>" +
+              number(total(b, (task) => task.h * task.n)) +
+              "</td><td>" +
+              number(total(b, hours)) +
+              "</td><td>" +
+              number(capacity(name)) +
+              "</td>" +
               days
                 .map((d) => {
                   let h = b.reduce(
-                    (s, x) => s + (x.n && d >= x.s && d <= end(x) ? x.h : 0),
+                    (s, x) =>
+                      s +
+                      (x.n && d >= x.s && d <= end(x) && working(d) ? x.h : 0),
                     0,
                   );
                   return (
                     '<td style="background:' +
-                    (h > 8 ? "#ffd9df" : h ? "#d8f6ea" : "white") +
+                    (h > capacity(name) ? "#ffd9df" : h ? "#d8f6ea" : "white") +
                     '">' +
                     (h || "·") +
                     "</td>"
@@ -1305,6 +1524,7 @@
         "Дедлайн",
         "Затраты, ₽",
         "Описание",
+        "Статус",
       ],
       values = (x) => [
         x.name,
@@ -1320,6 +1540,7 @@
         x.deadline == null ? "" : iso(x.deadline),
         x.cost,
         x.note,
+        states[state(x)],
       ];
     const priorities = ["Обычный", "Низкий", "Высокий", "Срочный"];
     const hours = (task) =>
@@ -1327,7 +1548,7 @@
     const total = (tasks, number) =>
       tasks.reduce((sum, task) => sum + number(task), 0);
     const overdue = (task) =>
-      task.p < 100 && (task.deadline ?? end(task)) < today;
+      state(task) !== 2 && (task.deadline ?? end(task)) < today;
     const number = (value) =>
       new Intl.NumberFormat("ru", { maximumFractionDigits: 2 }).format(value);
     const taskButton = (task) =>
@@ -1402,7 +1623,7 @@
       render(true);
     }
     function dashboard(tasks) {
-      const completed = tasks.filter((task) => task.p === 100).length;
+      const completed = tasks.filter((task) => state(task) === 2).length;
       const metrics = [
         ["Готовность", progress(tasks) + "%"],
         ["Завершено", completed + " из " + tasks.length],
@@ -1481,7 +1702,7 @@
             return [
               avatar(person) + " " + esc(person || "Без исполнителя"),
               assigned.length,
-              assigned.filter((task) => task.p === 100).length,
+              assigned.filter((task) => state(task) === 2).length,
               number(total(assigned, (task) => task.n * task.h)),
               number(total(assigned, hours)),
             ];
@@ -1567,11 +1788,49 @@
         a
           .map(
             (x) =>
-              "<tr class=name onclick=\"edit('" +
+              "<tr><td>" +
+              btn(
+                "edit",
+                "",
+                "edit('" + x.id + "')",
+                "flat",
+                "Карточка задачи",
+              ) +
+              '<span tabindex="0" data-label="Задача" ondblclick="inlineEdit(this,\'' +
               x.id +
-              "')\">" +
+              "','name','text')\" onkeydown=\"if(event.key==='Enter')inlineEdit(this,'" +
+              x.id +
+              "','name','text')\">" +
+              esc(x.name) +
+              "</span></td>" +
               values(x)
-                .map((v) => "<td>" + esc(v) + "</td>")
+                .slice(1)
+                .map((v, i) => {
+                  const field = {
+                    1: ["a", "text"],
+                    2: ["s", "date"],
+                    5: ["p", "number"],
+                  }[i];
+                  return field
+                    ? '<td tabindex=0 data-label="' +
+                        columns[i + 1] +
+                        '" ondblclick="inlineEdit(this,\'' +
+                        x.id +
+                        "','" +
+                        field[0] +
+                        "','" +
+                        field[1] +
+                        "')\" onkeydown=\"if(event.key==='Enter')inlineEdit(this,'" +
+                        x.id +
+                        "','" +
+                        field[0] +
+                        "','" +
+                        field[1] +
+                        "')\">" +
+                        esc(v) +
+                        "</td>"
+                    : "<td>" + esc(v) + "</td>";
+                })
                 .join("") +
               "</tr>",
           )
@@ -1651,16 +1910,29 @@
         g = x.type == "group";
       modal(
         id ? "Редактирование" : "Новая задача",
-        field(
-          "Название",
-          "title",
-          x.name,
-          "text",
-          'required maxlength=160 pattern=".*\\S.*"',
-          "wide",
-        ) +
+        (id
+          ? '<div class="wide flex">' +
+            btn("", "↑ Выше", "moveTask(\'" + id + "\',-1)") +
+            btn("", "↓ Ниже", "moveTask(\'" + id + "\',1)") +
+            "</div>"
+          : "") +
+          field(
+            "Название",
+            "title",
+            x.name,
+            "text",
+            'required maxlength=160 pattern=".*\\S.*"',
+            "wide",
+          ) +
           (g
-            ? ""
+            ? select(
+                "Родительский этап",
+                "groupParent",
+                opt("", "Верхний уровень") +
+                  T.filter((item) => item.type === "group" && item !== x)
+                    .map((item) => opt(item.id, item.name, x.parent))
+                    .join(""),
+              )
             : select(
                 "Тип",
                 "type",
@@ -1676,7 +1948,13 @@
                     .map((y) => opt(y.id, y.name, x.parent))
                     .join(""),
               ) +
-              field("Начало", "s", iso(x.s), "date", "required") +
+              field(
+                P.calendar ? "Желаемое начало" : "Начало",
+                "s",
+                iso(P.calendar ? (x.requested ?? x.s) : x.s),
+                "date",
+                "required",
+              ) +
               field(
                 "Длительность, дней (веха — 0)",
                 "n",
@@ -1703,6 +1981,11 @@
                 .map((a) => opt(a, a))
                 .join("") +
               "</datalist>" +
+              select(
+                "Статус",
+                "taskStatus",
+                states.map((name, i) => opt(i, name, state(x))).join(""),
+              ) +
               field(
                 "Прогресс, %",
                 "p",
@@ -1732,17 +2015,19 @@
                   .map((a, j) => opt(j, a, x.c))
                   .join(""),
               ) +
-              select(
-                "После задач (Ctrl / ⌘)",
-                "dep",
-                leaves
-                  .filter((y) => y != x)
-                  .map((y) =>
-                    opt(y.id, y.name, x.dep.includes(y.id) ? y.id : ""),
-                  )
-                  .join(""),
-                "multiple size=3",
-              )) +
+              (P.calendar
+                ? relationFields(x)
+                : select(
+                    "После задач (Ctrl / ⌘)",
+                    "dep",
+                    leaves
+                      .filter((y) => y != x)
+                      .map((y) =>
+                        opt(y.id, y.name, x.dep.includes(y.id) ? y.id : ""),
+                      )
+                      .join(""),
+                    "multiple size=3",
+                  ))) +
           "<label class=wide>Описание<textarea name=note>" +
           esc(x.note) +
           "</textarea></label>",
@@ -1750,20 +2035,36 @@
           change(() => {
             x.name = f.title.trim();
             x.note = f.note;
+            if (g) x.parent = f.groupParent;
+            if (!g && P.calendar) {
+              x.requested = Date.parse(f.s) / day;
+              x.relations = Object.fromEntries(
+                data
+                  .getAll("linked")
+                  .map((id) => [
+                    id,
+                    { type: f["type" + id], lag: +f["lag" + id] },
+                  ]),
+              );
+            }
             if (!g)
               Object.assign(x, {
                 type: f.type,
-                parent: f.type == "group" ? "" : f.parent,
+                parent: f.parent,
                 s: Date.parse(f.s) / day,
                 n: f.type == "mile" ? 0 : +f.n,
                 a: f.a.trim(),
                 p: +f.p,
+                status: +f.taskStatus,
                 h: +f.h,
                 cost: +f.cost,
                 priority: +f.priority,
                 deadline: f.deadline ? Date.parse(f.deadline) / day : null,
                 c: +f.c,
-                dep: f.type == "group" ? [] : data.getAll("dep"),
+                dep:
+                  f.type == "group"
+                    ? []
+                    : data.getAll(P.calendar ? "linked" : "dep"),
               });
             if (!id) T.push(x);
             fold.delete(x.parent);
@@ -1776,8 +2077,9 @@
         change(() => {
           P.tasks = T.filter((y) => y.id != id);
           for (let y of P.tasks) {
-            if (y.parent == id) y.parent = "";
+            if (y.parent == id) y.parent = find(id)?.parent || "";
             y.dep = y.dep.filter((d) => d != id);
+            if (y.relations) delete y.relations[id];
           }
         });
     }
@@ -1859,6 +2161,7 @@
         field("Название проекта", "title", P.name, "text", "required", "wide") +
           btn("plus", "Новый проект", "newProject()", "") +
           btn("", "Создать копию", "duplicate()", "") +
+          btn("", "История проекта", "projectHistory()", "") +
           btn("", "Импорт JSON", "file.click()", "") +
           btn("help", "Справка", "help()", ""),
         (f) => change(() => (P.name = f.title)),
@@ -1886,7 +2189,8 @@
     function settings() {
       modal(
         "Диаграмма",
-        btn("", "Сохранить базовый план", "snapshot()", "wide") +
+        btn("", "Рабочий календарь", "calendarSettings()", "wide") +
+          btn("", "Базовые планы", "baselineMenu()", "wide") +
           Object.entries({
             today: "маркер текущей даты",
             weekends: "выходные",
@@ -1920,17 +2224,254 @@
           "<small class=wide>Красным выделяются задачи, определяющие окончание проекта, и их предшественники без временного запаса.</small>",
       );
     }
-    function snapshot() {
-      if (!leaves.some((x) => x.plan) || confirm("Заменить базовый план?"))
+    function bulkEdit() {
+      modal(
+        "Массовое изменение",
+        select(
+          "Задачи",
+          "tasks",
+          leaves.map((task) => opt(task.id, task.name)).join(""),
+          "multiple size=8 required",
+          "wide",
+        ) +
+          field("Исполнитель", "assignee", "", "text", "maxlength=120") +
+          select(
+            "Назначение",
+            "assignment",
+            opt("keep", "Оставить") + opt("set", "Заменить указанным именем"),
+          ) +
+          select(
+            "Статус",
+            "status",
+            opt("", "Оставить") +
+              states.map((name, i) => opt(String(i), name)).join(""),
+          ) +
+          select(
+            "Приоритет",
+            "priority",
+            opt("", "Оставить") +
+              priorities.map((name, i) => opt(String(i), name)).join(""),
+          ),
+        (fields, data) =>
+          change(() => {
+            for (const id of data.getAll("tasks")) {
+              const task = find(id);
+              if (fields.assignment === "set") task.a = fields.assignee.trim();
+              if (fields.status !== "") task.status = Number(fields.status);
+              if (fields.priority !== "")
+                task.priority = Number(fields.priority);
+            }
+          }),
+      );
+    }
+    function moveTask(id, direction) {
+      const task = find(id),
+        siblings = T.filter((item) => item.parent === task.parent);
+      const target = siblings[siblings.indexOf(task) + direction];
+      if (!target) return;
+      change(() => {
+        const from = T.indexOf(task),
+          to = T.indexOf(target);
+        T.splice(from, 1);
+        T.splice(to, 0, task);
+      });
+    }
+    function inlineEdit(cell, id, key, type) {
+      if (cell.querySelector("input")) return;
+      const task = find(id),
+        input = document.createElement("input");
+      input.type = type;
+      input.value =
+        key === "s"
+          ? iso(P.calendar ? (task.requested ?? task.s) : task.s)
+          : task[key];
+      input.setAttribute("aria-label", cell.dataset.label);
+      cell.replaceChildren(input);
+      const save = () => {
+        if (!input.isConnected) return;
+        if (!input.value.trim() && key !== "a") return render();
         change(() => {
-          base = true;
-          leaves.forEach((x) => (x.plan = [x.s, x.n]));
+          if (key === "s") {
+            const date = Date.parse(input.value) / day;
+            if (P.calendar) task.requested = date;
+            else task.s = date;
+          } else if (key === "p")
+            task.p = Math.min(
+              100,
+              Math.max(0, Math.round(Number(input.value))),
+            );
+          else task[key] = input.value.trim();
         });
+      };
+      input.onkeydown = (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          save();
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          input.onblur = null;
+          render();
+        }
+      };
+      input.onblur = save;
+      input.focus();
+    }
+    function capacity(name) {
+      return (
+        (P.capacity || []).find((resource) => resource.name === name)?.hours ??
+        8
+      );
+    }
+    function editCapacity() {
+      const names = [
+        ...new Set(leaves.map((task) => task.a).filter(Boolean)),
+      ].sort();
+      if (!names.length)
+        return alert("Назначьте исполнителя в карточке задачи.");
+      modal(
+        "Доступность исполнителей",
+        names
+          .map((name, i) =>
+            field(
+              esc(name) + " · часов в рабочий день",
+              "capacity" + i,
+              capacity(name),
+              "number",
+              "required min=0 max=24 step=0.25",
+            ),
+          )
+          .join(""),
+        (fields) =>
+          change(
+            () =>
+              (P.capacity = names.map((name, i) => ({
+                name,
+                hours: +fields["capacity" + i],
+              }))),
+          ),
+      );
+    }
+    function versionData(project) {
+      const { history, baselines, ...data } = project;
+      return copy(data);
+    }
+    function remember(project, previous) {
+      const before = versionData(previous);
+      if (JSON.stringify(before) === JSON.stringify(versionData(project)))
+        return;
+      project.history = [
+        { date: Date.now(), data: before },
+        ...(project.history || []),
+      ].slice(0, 12);
+    }
+    function projectHistory() {
+      modal(
+        "История проекта",
+        "<small class=wide>До 12 предыдущих состояний. При восстановлении текущее состояние тоже попадёт в историю.</small>" +
+          ((P.history || [])
+            .map((version, i) =>
+              btn(
+                "",
+                new Date(version.date).toLocaleString("ru") +
+                  " · " +
+                  esc(version.data.name),
+                "restoreVersion(" + i + ")",
+                "wide",
+              ),
+            )
+            .join("") || "<p class=wide>История пока пуста</p>"),
+      );
+    }
+    function restoreVersion(index) {
+      if (!confirm("Восстановить выбранную версию проекта?")) return;
+      change(
+        () =>
+          (db.projects[db.i] = {
+            ...copy(P.history[index].data),
+            history: P.history,
+            baselines: P.baselines,
+          }),
+      );
+    }
+    function baselineMenu() {
+      const baselines = P.baselines || [];
+      const current = total(leaves, (task) => task.n * task.h);
+      const start = leaves.length
+        ? iso(Math.min(...leaves.map((task) => task.s)))
+        : "—";
+      const finish = leaves.length ? iso(Math.max(...leaves.map(end))) : "—";
+      const rows = baselines.map((entry, i) => [
+        esc(entry.name),
+        esc(entry.start) + " — " + esc(entry.finish),
+        number(entry.hours) + " / " + number(current),
+        number(entry.cost) + " / " + number(total(leaves, (task) => task.cost)),
+        btn("", "Показать", "chooseBaseline(" + i + ")", ""),
+      ]);
+      modal(
+        "Базовые планы",
+        "<p class=wide>Текущий график " +
+          start +
+          " — " +
+          finish +
+          "</p><div class=wide>" +
+          simpleTable(
+            [
+              "План",
+              "Даты плана",
+              "Часы · план / сейчас",
+              "Затраты · план / сейчас",
+              "",
+            ],
+            rows,
+          ) +
+          "</div>" +
+          field(
+            "Название нового плана",
+            "name",
+            "",
+            "text",
+            "required maxlength=100",
+            "wide",
+          ),
+        (fields) =>
+          change(() => {
+            const entry = {
+              name: fields.name.trim(),
+              start,
+              finish,
+              hours: current,
+              cost: total(leaves, (task) => task.cost),
+              tasks: leaves.map((task) => ({
+                id: task.id,
+                s: task.s,
+                span: end(task) - task.s + 1,
+              })),
+            };
+            (P.baselines ||= []).unshift(entry);
+            applyBaseline(entry);
+          }),
+        "",
+        "Сохранить новый план",
+      );
+    }
+    function applyBaseline(entry) {
+      const plans = new Map(
+        entry.tasks.map((task) => [task.id, [task.s, task.span]]),
+      );
+      for (const task of leaves) {
+        if (plans.has(task.id)) task.plan = plans.get(task.id);
+        else delete task.plan;
+      }
+      base = true;
+    }
+    function chooseBaseline(index) {
+      change(() => applyBaseline(P.baselines[index]));
     }
     function help() {
       modal(
         "Как работать",
-        "<div class=wide>Нажмите на название или полосу, чтобы открыть задачу. Перетащите полосу для переноса или её правый край для изменения длительности.<p>Создайте этап через выбор типа новой задачи. Укажите его в карточках вложенных задач. Веха занимает одну дату без трудозатрат.</p><p>Связанные задачи начинаются не раньше следующего календарного дня после завершения предшественников. Перенос назад вручную. На доске перетащите карточку между колонками.</p>Данные сохраняются в браузере. После входа в Supabase проекты аккаунта сохраняются автоматически. Регулярно сохраняйте проект через Экспорт → JSON.</div>",
+        "<div class=wide>Нажмите на название или полосу, чтобы открыть задачу. Перетащите полосу для переноса или её правый край для изменения длительности.<p>Создайте этап через выбор типа новой задачи. Родительский этап меняется в карточке, порядок — кнопками выше и ниже. Веха занимает одну дату без трудозатрат.</p><p>В старых проектах сроки считаются в календарных днях. Включите рабочий календарь в настройках диаграммы для четырёх типов связей, лагов и перерасчёта сроков в обе стороны. На доске перетащите карточку между колонками.</p>Данные сохраняются в браузере. После входа в Supabase проекты аккаунта сохраняются автоматически. Регулярно сохраняйте проект через Экспорт → JSON.</div>",
       );
     }
     function exportsMenu() {
@@ -1978,11 +2519,58 @@
         file.value = "";
       }
     };
-    function validateProject(p) {
+    function validDate(value) {
+      return Number.isSafeInteger(value) && Math.abs(value - today) <= 36500;
+    }
+    function validateProject(p, archive = false) {
       let t = p.tasks,
         int = Number.isSafeInteger;
       if (
         typeof p.name != "string" ||
+        (p.calendar &&
+          (!Array.isArray(p.calendar.days) ||
+            !p.calendar.days.length ||
+            !p.calendar.days.every((d) => int(d) && d >= 0 && d <= 6) ||
+            !Array.isArray(p.calendar.exceptions) ||
+            !p.calendar.exceptions.every(validDate))) ||
+        (p.capacity &&
+          (!Array.isArray(p.capacity) ||
+            !p.capacity.every(
+              (item) =>
+                item &&
+                typeof item.name === "string" &&
+                Number.isFinite(item.hours) &&
+                item.hours >= 0 &&
+                item.hours <= 24,
+            ))) ||
+        (p.baselines &&
+          (archive ||
+            !Array.isArray(p.baselines) ||
+            !p.baselines.every(
+              (entry) =>
+                entry &&
+                typeof entry.name === "string" &&
+                typeof entry.start === "string" &&
+                typeof entry.finish === "string" &&
+                Number.isFinite(entry.hours) &&
+                Number.isFinite(entry.cost) &&
+                Array.isArray(entry.tasks) &&
+                entry.tasks.every(
+                  (task) =>
+                    task &&
+                    typeof task.id === "string" &&
+                    validDate(task.s) &&
+                    int(task.span) &&
+                    task.span >= 1 &&
+                    task.span <= 73500,
+                ),
+            ))) ||
+        (p.history &&
+          (archive ||
+            !Array.isArray(p.history) ||
+            !p.history.every(
+              (version) => version && int(version.date) && version.data,
+            ))) ||
         !Array.isArray(t) ||
         new Set(t.map((x) => x.id)).size != t.length ||
         !t.every(
@@ -1994,13 +2582,25 @@
               (v) => typeof v == "string",
             ) &&
             (!x.parent ||
-              (x.type != "group" &&
-                t.some((y) => y.id === x.parent && y.type == "group"))) &&
+              t.some((y) => y.id === x.parent && y.type == "group")) &&
             Array.isArray(x.dep) &&
             x.dep.every((d) =>
               t.some((y) => y.id === d && y.type != "group"),
             ) &&
-            int(x.s) &&
+            validDate(x.s) &&
+            (x.requested == null || validDate(x.requested)) &&
+            (x.status == null ||
+              (int(x.status) && x.status >= 0 && x.status < states.length)) &&
+            (x.relations == null ||
+              (typeof x.relations === "object" &&
+                !Array.isArray(x.relations) &&
+                Object.values(x.relations).every(
+                  (link) =>
+                    link &&
+                    Object.hasOwn(relationLabels, link.type) &&
+                    int(link.lag) &&
+                    Math.abs(link.lag) <= 365,
+                ))) &&
             int(x.n) &&
             x.n >= 0 &&
             (x.n <= 3650 || x.type == "group") &&
@@ -2034,10 +2634,13 @@
               (Array.isArray(x.plan) &&
                 x.plan.length == 2 &&
                 x.plan.every(int) &&
+                x.plan[1] >= 0 &&
+                x.plan[1] <= 73500 &&
                 Math.abs(x.plan[0] - today) < 36500)),
         )
       )
-        throw Error();
+        throw Error("Некорректные данные проекта");
+      p.history?.forEach((version) => validateProject(version.data, true));
     }
     function importProject(p) {
       validateProject(p);
@@ -2142,7 +2745,9 @@
       });
       if (!r.ok) {
         let e = await r.json().catch(() => ({}));
-        throw Error(e.msg || e.message || "HTTP " + r.status);
+        throw Object.assign(Error(e.msg || e.message || "HTTP " + r.status), {
+          status: r.status,
+        });
       }
       return r.status === 204 ? null : r.json();
     }
@@ -2195,6 +2800,12 @@
         syncText = row ? "Supabase · Сохранено" : "Supabase · Новый проект";
         replaceDB(next);
         scheduleRefresh();
+        readDrafts();
+        if (
+          recoverable.length === 1 &&
+          recoverable[0].version === (revision ?? null)
+        )
+          recoverDraft(0);
         account();
       } catch (e) {
         alert("Вход не выполнен. " + e.message);
@@ -2224,17 +2835,153 @@
         Math.max(30, session.expires_in - 120) * 1000,
       );
     }
+    const writer = crypto.randomUUID();
+    let recoverable = [],
+      draftStored = false,
+      retry = null,
+      retrySeconds = 2;
+    const draftPrefix = () =>
+      "gant.draft." + config.url + "." + session.user.id + ".";
+    const draftKey = () => draftPrefix() + writer;
+    function writeDraft() {
+      localStorage.setItem(
+        draftKey(),
+        JSON.stringify({
+          workspace: db,
+          version: revision ?? null,
+          time: Date.now(),
+        }),
+      );
+      draftStored = true;
+    }
+    function readDrafts() {
+      recoverable = Object.keys(localStorage)
+        .filter((key) => key.startsWith(draftPrefix()) && key !== draftKey())
+        .flatMap((key) => {
+          try {
+            const raw = localStorage.getItem(key),
+              draft = JSON.parse(raw);
+            draft.workspace.projects.forEach(validateProject);
+            if (
+              !Number.isInteger(draft.workspace.i) ||
+              !draft.workspace.projects[draft.workspace.i]
+            )
+              return [];
+            return [{ ...draft, key, raw }];
+          } catch {
+            return [];
+          }
+        })
+        .sort((a, b) => b.time - a.time);
+    }
+    function removeRecovered(draft) {
+      if (localStorage.getItem(draft.key) === draft.raw)
+        localStorage.removeItem(draft.key);
+    }
+    function recoverDraft(index) {
+      if (dirty || saving)
+        return alert("Сначала завершите текущее сохранение.");
+      const draft = recoverable[index];
+      if (!draft) return;
+      if (draft.version !== (revision ?? null))
+        return compareVersions(draft.workspace, draft);
+      const old = db;
+      try {
+        db = copy(draft.workspace);
+        calc();
+        persist();
+      } catch (error) {
+        db = old;
+        calc();
+        return alert(error.message);
+      }
+      removeRecovered(draft);
+      replaceDB(db);
+      readDrafts();
+    }
+    async function compareVersions(draft = db, recovered = null) {
+      const current = session;
+      try {
+        const [row] = await api(
+          endpoint + "?select=version,workspace",
+          "GET",
+          undefined,
+          current.access_token,
+        );
+        if (session !== current) return;
+        const remote = row?.workspace;
+        const summary = (workspace) =>
+          "<ul>" +
+          (workspace?.projects || [])
+            .map(
+              (project) =>
+                "<li>" +
+                esc(project.name) +
+                " · " +
+                project.tasks.length +
+                " записей</li>",
+            )
+            .join("") +
+          "</ul>";
+        modal(
+          "Конфликт версий",
+          "<div>На сервере" +
+            summary(remote) +
+            "</div><div>В черновике" +
+            summary(draft) +
+            "</div>" +
+            "<small class=wide>Обе версии можно сохранить. Проекты из черновика добавятся отдельными копиями.</small>",
+          () => {
+            const old = db,
+              oldRevision = revision,
+              oldConflict = conflict;
+            try {
+              db = copy(remote || { i: 0, projects: [] });
+              db.i = db.projects.length;
+              db.projects.push(
+                ...draft.projects.map((project) => ({
+                  ...copy(project),
+                  name: project.name + " (черновик)",
+                })),
+              );
+              revision = row?.version;
+              conflict = false;
+              calc();
+              persist();
+            } catch (error) {
+              db = old;
+              revision = oldRevision;
+              conflict = oldConflict;
+              calc();
+              return alert(error.message);
+            }
+            if (recovered) removeRecovered(recovered);
+            replaceDB(db);
+            readDrafts();
+          },
+          "",
+          "Сохранить обе версии",
+        );
+      } catch (error) {
+        alert("Не удалось загрузить серверную версию. " + error.message);
+      }
+    }
+
     function persist() {
       if (!session) return localStorage.setItem(key, JSON.stringify(db));
+      writeDraft();
       dirty = true;
       clearTimeout(timer);
+      clearTimeout(retry);
       if (!conflict) {
         report("Supabase · Сохранение…");
         timer = setTimeout(sync, 550);
       }
     }
+    window.addEventListener("online", () => sync());
     async function sync() {
       if (!session || !dirty || saving || conflict) return;
+      clearTimeout(retry);
       saving = true;
       dirty = false;
       let version = crypto.randomUUID();
@@ -2251,8 +2998,15 @@
           throw Error("Конфликт версий");
         }
         revision = version;
-        if (!dirty) report("Supabase · Сохранено");
+        retrySeconds = 2;
+        if (dirty) writeDraft();
+        else {
+          localStorage.removeItem(draftKey());
+          draftStored = false;
+          report("Supabase · Сохранено");
+        }
       } catch (e) {
+        if (e.status === 409) conflict = true;
         dirty = true;
         clearTimeout(timer);
         report(
@@ -2261,6 +3015,16 @@
             : "Ошибка сохранения · Откройте облако",
         );
         saving = false;
+        if (
+          !conflict &&
+          (e instanceof TypeError ||
+            e.name === "TimeoutError" ||
+            e.status >= 500 ||
+            e.status === 429)
+        ) {
+          retry = setTimeout(sync, retrySeconds * 1000);
+          retrySeconds = Math.min(60, retrySeconds * 2);
+        }
         return;
       }
       saving = false;
@@ -2276,11 +3040,22 @@
           "</div>" +
           "<small class=wide>Изменения всех облачных проектов сохраняются автоматически. Для открытия свежих данных с другого устройства выйдите и войдите снова.</small>" +
           (dirty
-            ? "<div class=wide>Перед выходом сохраните изменения через экспорт JSON. При конфликте повторный вход загрузит версию с сервера.</div>" +
+            ? "<div class=wide>Изменения записаны в черновик этого браузера.</div>" +
               (!conflict
                 ? btn("", "Повторить сохранение", "dlg.close();sync()", "wide")
-                : "")
+                : btn("", "Сравнить версии", "compareVersions()", "wide"))
             : "") +
+          recoverable
+            .map((draft, i) =>
+              btn(
+                "",
+                "Восстановить черновик · " +
+                  new Date(draft.time).toLocaleString("ru"),
+                "recoverDraft(" + i + ")",
+                "wide",
+              ),
+            )
+            .join("") +
           "<div class=wide>Скопировать из этого браузера в аккаунт</div>" +
           localDB.projects
             .map((p, i) =>
@@ -2295,10 +3070,11 @@
     }
     function logout() {
       if (saving) return alert("Идёт сохранение");
-      if (dirty && !confirm("Несохранённые изменения будут потеряны. Выйти?"))
+      if (dirty && !confirm("Черновик останется в этом браузере. Выйти?"))
         return;
       clearTimeout(timer);
       clearTimeout(refresh);
+      clearTimeout(retry);
       api(
         "/auth/v1/logout?scope=local",
         "POST",
@@ -2306,11 +3082,11 @@
         session.access_token,
       ).catch(() => {});
       session = null;
-      dirty = conflict = false;
+      draftStored = dirty = conflict = false;
       replaceDB(localDB);
     }
     window.addEventListener("beforeunload", (e) => {
-      if (dirty || saving) {
+      if ((dirty || saving) && !draftStored) {
         e.preventDefault();
         e.returnValue = "";
       }
