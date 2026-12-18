@@ -2791,7 +2791,7 @@
         };
         if (!Number.isInteger(next.i) || !next.projects[next.i])
           throw Error("Неверные данные");
-        next.projects.forEach(validateProject);
+        next.projects.forEach(project => validateProject(project));
         if (!submit.isConnected || !dlg.open) return;
         localDB = db;
         session = auth;
@@ -2861,7 +2861,7 @@
           try {
             const raw = localStorage.getItem(key),
               draft = JSON.parse(raw);
-            draft.workspace.projects.forEach(validateProject);
+            draft.workspace.projects.forEach(project => validateProject(project));
             if (
               !Number.isInteger(draft.workspace.i) ||
               !draft.workspace.projects[draft.workspace.i]
