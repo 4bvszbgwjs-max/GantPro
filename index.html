@@ -2955,17 +2955,17 @@
       return {
         from: Math.min(...tasks.map((task) => task.s)),
         to: Math.max(
-          ...tasks.map((task) => task.s + Math.max(1, task.n) - 1),
+          ...tasks.map((task) => projectTaskEnd(task, project)),
         ),
       };
     }
-    function projectTaskEnd(task) {
-      return task.s + Math.max(1, task.n) - 1;
+    function projectTaskEnd(task, project = P) {
+      return workDateIn(project?.calendar, task.s, Math.max(0, task.n - 1));
     }
     function projectDeadline(project, task) {
       return Number.isFinite(task.deadline)
         ? task.deadline
-        : projectTaskEnd(task);
+        : projectTaskEnd(task, project);
     }
     function projectOverdue(project) {
       return (project?.tasks || []).filter(
@@ -3004,7 +3004,7 @@
           )
             continue;
           const start = Math.max(from, task.s),
-            finish = Math.min(to, projectTaskEnd(task));
+            finish = Math.min(to, projectTaskEnd(task, project));
           if (start > finish) continue;
           const days = workingDaysBetween(start, finish);
           if (!days) continue;
@@ -3028,15 +3028,18 @@
     }
     function availableHours(person, from, to) {
       const capacity = teamCapacity(person);
-      let available = workingDaysBetween(from, to) * capacity;
-      for (const item of allAbsences()) {
-        if (item.person !== person) continue;
-        const start = Math.max(from, item.from),
-          finish = Math.min(to, item.to);
-        if (start <= finish)
-          available -= workingDaysBetween(start, finish) * capacity;
+      const absences = allAbsences().filter(
+        (item) =>
+          item.person === person && item.from <= to && item.to >= from,
+      );
+      let availableDays = 0;
+      for (let date = from; date <= to; date++) {
+        if (!teamWorking(date)) continue;
+        if (absences.some((item) => date >= item.from && date <= item.to))
+          continue;
+        availableDays++;
       }
-      return Math.max(0, available);
+      return availableDays * capacity;
     }
     function weekLoad(person, start) {
       const finish = start + 6,
@@ -3072,18 +3075,21 @@
         start + index * 7,
       );
     }
-    function workDate(date, offset = 0) {
+    function workDateIn(calendar, date, offset = 0) {
       if (!Number.isSafeInteger(date) || !Number.isSafeInteger(offset))
         throw Error("Некорректная дата или длительность");
-      if (!P.calendar) return date + offset;
+      if (!calendar) return date + offset;
       const direction = offset < 0 ? -1 : 1;
-      while (!working(date)) date += direction;
+      while (!calendarCore.workingDay(calendar, date)) date += direction;
       for (let count = Math.abs(offset); count; count--) {
         do {
           date += direction;
-        } while (!working(date));
+        } while (!calendarCore.workingDay(calendar, date));
       }
       return date;
+    }
+    function workDate(date, offset = 0) {
+      return workDateIn(P.calendar, date, offset);
     }
     function requirement(task, previous, id) {
       const { type = "FS", lag = 0 } = task.relations?.[id] || {};
@@ -7426,14 +7432,16 @@
           if (scenario.assignee) changed.a = scenario.assignee;
           if (scenario.absenceFrom !== null) {
             clone.absences = clone.absences || [];
-            clone.absences.push({
+            const absence = {
               id: "scenario-" + uid(),
               person: scenario.assignee || changed.a,
               from: scenario.absenceFrom,
               to: scenario.absenceTo,
               type: "Что если",
               note: "Временный сценарий",
-            });
+            };
+            clone.absences.push(absence);
+            if (clone.calendar?.autoShift) shiftTasksForAbsence(absence);
           }
         }),
         error = baseline.error || variant.error;
@@ -7457,9 +7465,9 @@
             : 0,
         absenceConflict =
           scenario.absenceFrom !== null &&
-          variantTask &&
-          scenario.absenceFrom <= (variantEnd ?? variantTask.s) &&
-          scenario.absenceTo >= variantTask.s;
+          baselineTask &&
+          scenario.absenceFrom <= (baselineEnd ?? baselineTask.s) &&
+          scenario.absenceTo >= baselineTask.s;
       modal(
         "Результат сценария",
         '<div class="whatif-result"><div class="whatif-row"><span>Срок проекта</span><b>' +
