@@ -1788,13 +1788,19 @@
         flex-direction: column;
         gap: 1px;
         height: 48px;
-        width: 20%;
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
         font-size: 10px;
         justify-content: center;
         padding: 0;
       }
       .sidebar .nav-item .label {
         display: block !important;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         font-size: 10px;
       }
       .topbar {
@@ -2192,6 +2198,234 @@
     .absence-warning b {
       color: #8a5a00;
     }
+    .link {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--blue);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .link:hover {
+      text-decoration: underline;
+    }
+    .team-load-section {
+      padding-bottom: 24px;
+    }
+    .team-load-hint {
+      margin: 0 16px 10px;
+    }
+    .team-load-scroll {
+      margin: 0 16px;
+      overflow: auto;
+      max-height: calc(100vh - 245px);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    .team-load {
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 100%;
+      font-size: 12px;
+    }
+    .team-load th,
+    .team-load td {
+      padding: 6px 5px;
+      border-bottom: 1px solid #edf0f5;
+      border-right: 1px solid #f0f3f7;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .team-load th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f6f8fb;
+      color: #5a6b82;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .team-load th small {
+      display: block;
+      color: #8b98aa;
+      font-weight: 400;
+    }
+    .team-load .team-person {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      min-width: 180px;
+      max-width: 220px;
+      background: #fff;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .team-load th:first-child {
+      left: 0;
+      z-index: 3;
+      text-align: left;
+    }
+    .team-load .load-cell {
+      min-width: 66px;
+      cursor: pointer;
+    }
+    .team-load .load-cell b,
+    .team-load .team-total b {
+      display: block;
+      font-size: 12px;
+    }
+    .team-load .load-cell small,
+    .team-load .team-total small {
+      display: block;
+      color: #7a899b;
+      font-size: 10px;
+    }
+    .team-load .load-over {
+      background: #ffe0e5;
+      color: #a5162c;
+      box-shadow: inset 0 0 0 1px #f5a4b1;
+    }
+    .team-load .load-over small {
+      color: #b53a4b;
+    }
+    .team-load .load-ok {
+      background: #e8f8f1;
+      color: #146b50;
+    }
+    .team-load .load-empty {
+      color: #b6c1cf;
+    }
+    .team-load .team-total {
+      background: #f8fafc;
+      font-weight: 600;
+    }
+    .load-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      align-items: center;
+      padding: 8px 0 14px;
+      font-size: 13px;
+    }
+    .load-summary span {
+      color: #52647c;
+    }
+    .load-warning {
+      margin: 0 0 12px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #ffe7eb;
+      color: #9e1d32;
+    }
+    .load-actions {
+      margin-top: 12px;
+    }
+    .assignment-helper {
+      padding: 10px 12px;
+      border: 1px solid #dce6f5;
+      border-radius: 9px;
+      background: #f7faff;
+    }
+    .assignment-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .assignment-head small {
+      color: #66788f;
+      font-size: 11px;
+    }
+    .candidate-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .candidate {
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      column-gap: 7px;
+      align-items: center;
+      padding: 6px 7px;
+      border: 1px solid #dce6f3;
+      border-radius: 7px;
+      background: #fff;
+      text-align: left;
+    }
+    .candidate:hover {
+      border-color: #9bbcf5;
+      background: #fff;
+    }
+    .candidate .avatar {
+      grid-row: 1 / 3;
+    }
+    .candidate-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .candidate small {
+      overflow: hidden;
+      color: #73839a;
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .candidate-free {
+      border-color: #bfe6d7;
+      background: #f4fcf8;
+    }
+    .candidate-busy {
+      border-color: #f0d5d9;
+      background: #fff8f9;
+    }
+    .whatif-strip {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .whatif-result {
+      display: grid;
+      gap: 8px;
+      padding: 4px 0 10px;
+    }
+    .whatif-row {
+      display: grid;
+      grid-template-columns: minmax(140px, 1fr) auto;
+      gap: 4px 14px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .whatif-row span {
+      color: #66788f;
+    }
+    .whatif-row b {
+      text-align: right;
+    }
+    .whatif-row small {
+      grid-column: 1 / -1;
+      color: #7a899b;
+    }
+    @media (max-width: 760px) {
+      .team-load-scroll {
+        margin: 0 10px;
+        max-height: calc(100vh - 270px);
+      }
+      .team-load .team-person {
+        min-width: 150px;
+        max-width: 150px;
+      }
+      .candidate-list {
+        grid-template-columns: 1fr;
+      }
+    }
     @media print {
       .sidebar,
       .topbar,
@@ -2398,6 +2632,7 @@
         { key: "board", title: "Доска", icon: "board" },
         { key: "calendar", title: "Календарь", icon: "cal" },
         { key: "team", title: "Команда", icon: "team" },
+        { key: "portfolio", title: "Портфель", icon: "portfolio" },
         { key: "reports", title: "Отчёты", icon: "report" },
       ];
     const paths = {
@@ -2417,6 +2652,7 @@
       dots: "M5 12h.2M12 12h.2M19 12h.2",
       help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17v.2",
       report: "M4 19V5m0 14h16M8 14l3-4 3 2 4-6",
+      portfolio: "M4 5h6v6H4zM14 5h6v6h-6zM4 14h6v5H4zM14 14h6v5h-6z",
     };
     const icon = (k) =>
         k
@@ -2523,7 +2759,7 @@
           if (!navs.some((n) => n.key === base.nav)) base.nav = "chart";
           if (!["gantt", "list"].includes(base.chartMode))
             base.chartMode = "gantt";
-          if (!["people", "workload", "time"].includes(base.teamTab))
+          if (!["people", "workload", "time", "all"].includes(base.teamTab))
             base.teamTab = "people";
           if (![44, 32, 12, 4].includes(base.scale)) base.scale = 32;
         }
@@ -2550,6 +2786,7 @@
     let db = {
         i: 0,
         projects: [{ id: uid(), name: "Новый проект", tasks: [] }],
+        team: { absences: [], capacity: [], calendar: null },
       },
       undo = [],
       redo = [],
@@ -2586,10 +2823,10 @@
       return calendarCore.calendarKind(P.calendar, date);
     }
     function absencesOn(date) {
-      return calendarCore.absencesOn(P.absences, date);
+      return calendarCore.absencesOn(allAbsences(), date);
     }
     function absenceOn(person, date) {
-      return calendarCore.absenceOn(P.absences, person, date);
+      return calendarCore.absenceOn(allAbsences(), person, date);
     }
     function capacityOn(person, date) {
       return absenceOn(person, date) ? 0 : capacity(person);
@@ -2597,8 +2834,11 @@
     function absencePeople() {
       return [
         ...new Set([
-          ...leaves.map((task) => task.a).filter(Boolean),
-          ...(P.absences || []).map((item) => item.person).filter(Boolean),
+          ...allProjects().flatMap((project) =>
+            (project.tasks || []).map((task) => task.a),
+          ),
+          ...allAbsences().map((item) => item.person),
+          ...teamState().capacity.map((item) => item.name),
         ]),
       ].sort();
     }
@@ -2609,7 +2849,7 @@
       return count;
     }
     function absenceDaysFor(person) {
-      return (P.absences || [])
+      return allAbsences()
         .filter((item) => item.person === person)
         .reduce((sum, item) => sum + absenceDays(item), 0);
     }
@@ -2633,11 +2873,203 @@
     }
     function absenceWarnings(task) {
       if (!task.a || task.type === "group") return [];
-      return (P.absences || []).filter(
+      return allAbsences().filter(
         (item) =>
           item.person === task.a &&
           task.s <= item.to &&
           end(task) >= item.from,
+      );
+    }
+    function teamState() {
+      if (!db.team || typeof db.team !== "object") db.team = {};
+      if (!Array.isArray(db.team.absences)) db.team.absences = [];
+      if (!Array.isArray(db.team.capacity)) db.team.capacity = [];
+      return db.team;
+    }
+    function allAbsences() {
+      const seen = new Set(),
+        result = [];
+      for (const item of [
+        ...teamState().absences,
+        ...allProjects().flatMap((project) => project.absences || []),
+      ]) {
+        if (!item) continue;
+        const key = item.id || item.person + "|" + item.from + "|" + item.to;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push(item);
+      }
+      return result;
+    }
+    function allProjects() {
+      return Array.isArray(db.projects) ? db.projects : [];
+    }
+    function allPeople() {
+      const names = new Set();
+      for (const project of allProjects())
+        for (const task of project.tasks || [])
+          if (task.a) names.add(task.a);
+      for (const item of allAbsences()) if (item.person) names.add(item.person);
+      for (const item of teamState().capacity)
+        if (item.name) names.add(item.name);
+      for (const project of allProjects())
+        for (const item of project.capacity || [])
+          if (item.name) names.add(item.name);
+      if (!names.size) people.forEach((name) => names.add(name));
+      return [...names].sort((a, b) => a.localeCompare(b, "ru"));
+    }
+    function teamDefaultCalendar() {
+      return {
+        days: [1, 2, 3, 4, 5],
+        exceptions: [],
+        workdays: [],
+        production: { region: "RU", years: [2026, 2027] },
+        autoShift: false,
+      };
+    }
+    function teamCalendar() {
+      const state = teamState();
+      if (!state.calendar)
+        state.calendar = copy((P && P.calendar) || teamDefaultCalendar());
+      return state.calendar;
+    }
+    function teamWorking(date) {
+      return calendarCore.workingDay(teamCalendar(), date);
+    }
+    function teamCapacity(name) {
+      const entry = teamState().capacity.find((item) => item.name === name);
+      if (entry && Number.isFinite(Number(entry.hours)))
+        return Math.max(0, Number(entry.hours));
+      for (const project of allProjects()) {
+        const own = (project.capacity || []).find((item) => item.name === name);
+        if (own && Number.isFinite(Number(own.hours)))
+          return Math.max(0, Number(own.hours));
+      }
+      return 8;
+    }
+    function projectRange(project) {
+      const tasks = (project?.tasks || []).filter(
+        (task) => task.type !== "group" && Number.isFinite(task.s),
+      );
+      if (!tasks.length) return null;
+      return {
+        from: Math.min(...tasks.map((task) => task.s)),
+        to: Math.max(
+          ...tasks.map((task) => task.s + Math.max(1, task.n) - 1),
+        ),
+      };
+    }
+    function projectTaskEnd(task) {
+      return task.s + Math.max(1, task.n) - 1;
+    }
+    function projectDeadline(project, task) {
+      return Number.isFinite(task.deadline)
+        ? task.deadline
+        : projectTaskEnd(task);
+    }
+    function projectOverdue(project) {
+      return (project?.tasks || []).filter(
+        (task) =>
+          task.type !== "group" &&
+          state(task) !== 2 &&
+          projectDeadline(project, task) < today,
+      );
+    }
+    function projectFinish(project) {
+      const range = projectRange(project);
+      return range ? range.to : null;
+    }
+    function weekStart(date) {
+      const day = new Date(date * 864e5).getUTCDay();
+      return date - ((day + 6) % 7);
+    }
+    function weekDates(start) {
+      return Array.from({ length: 7 }, (_, index) => start + index);
+    }
+    function workingDaysBetween(from, to) {
+      let count = 0;
+      for (let date = from; date <= to; date++) if (teamWorking(date)) count++;
+      return count;
+    }
+    function plannedEntries(person, from, to, exclude) {
+      const result = [];
+      for (const project of allProjects()) {
+        for (const task of project.tasks || []) {
+          if (
+            task.type === "group" ||
+            task.a !== person ||
+            (exclude &&
+              exclude.projectId === project.id &&
+              exclude.taskId === task.id)
+          )
+            continue;
+          const start = Math.max(from, task.s),
+            finish = Math.min(to, projectTaskEnd(task));
+          if (start > finish) continue;
+          const days = workingDaysBetween(start, finish);
+          if (!days) continue;
+          result.push({
+            project,
+            task,
+            from: start,
+            to: finish,
+            days,
+            hours: days * (Number(task.h) || 0),
+          });
+        }
+      }
+      return result;
+    }
+    function plannedHours(person, from, to, exclude) {
+      return plannedEntries(person, from, to, exclude).reduce(
+        (sum, entry) => sum + entry.hours,
+        0,
+      );
+    }
+    function availableHours(person, from, to) {
+      const capacity = teamCapacity(person);
+      let available = workingDaysBetween(from, to) * capacity;
+      for (const item of allAbsences()) {
+        if (item.person !== person) continue;
+        const start = Math.max(from, item.from),
+          finish = Math.min(to, item.to);
+        if (start <= finish)
+          available -= workingDaysBetween(start, finish) * capacity;
+      }
+      return Math.max(0, available);
+    }
+    function weekLoad(person, start) {
+      const finish = start + 6,
+        entries = plannedEntries(person, start, finish),
+        planned = entries.reduce((sum, entry) => sum + entry.hours, 0),
+        available = availableHours(person, start, finish);
+      return {
+        person,
+        start,
+        finish,
+        entries,
+        planned,
+        available,
+        overloaded: planned > available + 0.01,
+        free: Math.max(0, available - planned),
+      };
+    }
+    function globalWeeks() {
+      const ranges = allProjects().map(projectRange).filter(Boolean);
+      let first = today,
+        last = today;
+      for (const range of ranges) {
+        first = Math.min(first, range.from);
+        last = Math.max(last, range.to);
+      }
+      let start = weekStart(first);
+      let count = Math.floor((weekStart(last) - start) / 7) + 1;
+      if (count > 52) {
+        start = weekStart(last) - 51 * 7;
+        count = 52;
+      }
+      return Array.from({ length: Math.max(1, count) }, (_, index) =>
+        start + index * 7,
       );
     }
     function workDate(date, offset = 0) {
@@ -3121,8 +3553,8 @@
       if (navs.some((n) => n.key === state.nav)) ui.nav = state.nav;
       if (["gantt", "list"].includes(state.chartMode))
         ui.chartMode = state.chartMode;
-      if (["people", "workload", "time"].includes(state.teamTab))
-        ui.teamTab = state.teamTab;
+        if (["people", "workload", "time", "all"].includes(state.teamTab))
+          ui.teamTab = state.teamTab;
       q = String(state.q || "");
       who = String(state.who || "");
       status = String(state.status ?? "");
@@ -3382,6 +3814,7 @@
     function toolbarHTML(filtered) {
       const chart = ui.nav === "chart",
         ganttMode = chart && ui.chartMode === "gantt",
+        portfolioView = ui.nav === "portfolio",
         done = filtered.filter((x) => state(x) === 2).length;
       const undoBtn =
         '<button type="button" class="btn btn-ghost btn-icon" title="Отменить" ' +
@@ -3403,7 +3836,7 @@
           "\" onclick=\"setChartMode('gantt')\">Гант</button><button type=\"button\" class=\"" +
           (ganttMode ? "" : "on") +
           "\" onclick=\"setChartMode('list')\">Список</button></div>";
-      mid += filtersMenuHTML();
+      if (!portfolioView) mid += filtersMenuHTML();
       if (ganttMode)
         mid +=
           '<select class="scale-select" aria-label="Масштаб" onchange="setScale(this.value)">' +
@@ -3425,6 +3858,7 @@
             ["people", "Люди"],
             ["workload", "Загрузка"],
             ["time", "Время"],
+            ["all", "Все проекты"],
           ]
             .map(
               ([k, t]) =>
@@ -3445,12 +3879,24 @@
         mid +
         '<div class="grow"></div>' +
         '<span class="counters">' +
-        filtered.length +
-        " задач · " +
-        done +
-        " готово · " +
-        progress(filtered) +
-        "%</span>" +
+        (portfolioView
+          ? allProjects().length +
+            (allProjects().length === 1 ? " проект · " : " проектов · ") +
+            allProjects().reduce(
+              (sum, project) =>
+                sum +
+                (project.tasks || []).filter((task) => task.type !== "group")
+                  .length,
+              0,
+            ) +
+            " задач"
+          : filtered.length +
+            " задач · " +
+            done +
+            " готово · " +
+            progress(filtered) +
+            "%") +
+        "</span>" +
         "</div>"
       );
     }
@@ -3515,16 +3961,20 @@
             : ui.nav === "calendar"
               ? calendar(filtered)
               : ui.nav === "team"
-                ? ui.teamTab === "workload"
-                  ? resources(filtered)
-                  : ui.teamTab === "time"
-                    ? timesheet(filtered)
-                    : roster(filtered)
-                : ui.nav === "reports"
-                  ? dashboard(filtered)
-                  : ui.chartMode === "list"
-                    ? list(filtered)
-                    : gantt();
+                ? ui.teamTab === "all"
+                  ? globalLoad()
+                  : ui.teamTab === "workload"
+                    ? resources(filtered)
+                    : ui.teamTab === "time"
+                      ? timesheet(filtered)
+                      : roster(filtered)
+                : ui.nav === "portfolio"
+                  ? portfolio()
+                  : ui.nav === "reports"
+                    ? dashboard(filtered)
+                    : ui.chartMode === "list"
+                      ? list(filtered)
+                      : gantt();
       v.classList.toggle("hide-weekends", !chartView.weekends);
       v.scrollLeft = sx;
       v.scrollTop = sy;
@@ -3870,7 +4320,7 @@
       const people = [
         ...new Set([
           ...peopleIn(a),
-          ...(P.absences || []).map((item) => item.person),
+          ...allAbsences().map((item) => item.person),
         ]),
       ].sort();
       if (!people.length)
@@ -3946,6 +4396,342 @@
           })
           .join("") +
         "</table>"
+      );
+    }
+    function globalLoad() {
+      const people = allPeople();
+      if (!people.length)
+        return empty(
+          "Загрузки пока нет",
+          "Назначьте исполнителей задачам хотя бы одного проекта.",
+          btn("plus", "Добавить задачу", "newTask()", "btn-primary"),
+        );
+      const weeks = globalWeeks(),
+        overloads = people.reduce(
+          (sum, person) =>
+            sum + weeks.filter((start) => weekLoad(person, start).overloaded).length,
+          0,
+        ),
+        totals = people.map((person) =>
+          weeks.reduce(
+            (sum, start) => {
+              const load = weekLoad(person, start);
+              sum.planned += load.planned;
+              sum.available += load.available;
+              return sum;
+            },
+            { planned: 0, available: 0 },
+          ),
+        );
+      return (
+        '<section class="section team-load-section"><div class="flex"><h2>Все проекты</h2>' +
+        '<span class="badge">' +
+        allProjects().length +
+        (allProjects().length === 1 ? " проект · " : " проектов · ") +
+        overloads +
+        (overloads === 1 ? " перегрузка" : " перегрузок") +
+        "</span><div class=space></div>" +
+        btn("", "Нормы", "editTeamCapacity()") +
+        btn("plus", "Отпуск / отсутствие", "editAbsence()", "btn-primary") +
+        "</div>" +
+        '<p class="muted team-load-hint">План по всем проектам на неделю пн–вс. В ячейке — план / доступно; красная ячейка означает перегрузку. Нажмите на неделю, чтобы увидеть задачи и перейти к ним.</p>' +
+        '<div class="team-load-scroll"><table class="team-load"><thead><tr><th>Сотрудник</th>' +
+        weeks
+          .map(
+            (start) =>
+              "<th>" +
+              short(start) +
+              "<small>–" +
+              short(start + 6) +
+              "</small></th>",
+          )
+          .join("") +
+        "<th>Итого</th></tr></thead><tbody>" +
+        people
+          .map((person, index) => {
+            const total = totals[index];
+            return (
+              '<tr><td class="team-person">' +
+              avatar(person) +
+              " " +
+              esc(person || "Без исполнителя") +
+              "</td>" +
+              weeks
+                .map((start) => {
+                  const load = weekLoad(person, start),
+                    title =
+                      "План " +
+                      number(load.planned) +
+                      " ч · доступно " +
+                      number(load.available) +
+                      " ч" +
+                      (load.overloaded ? " · перегрузка" : "");
+                  return (
+                    '<td class="load-cell ' +
+                    (load.overloaded
+                      ? "load-over"
+                      : load.planned
+                        ? "load-ok"
+                        : "load-empty") +
+                    '" title="' +
+                    esc(title) +
+                    '" onclick="openLoadCell(' +
+                    esc(JSON.stringify(person)) +
+                    "," +
+                    start +
+                    ')">' +
+                    (load.planned || load.available
+                      ? '<b>' +
+                        number(load.planned) +
+                        "</b><small>" +
+                        number(load.available) +
+                        "</small>"
+                      : "·") +
+                    "</td>"
+                  );
+                })
+                .join("") +
+              '<td class="team-total"><b>' +
+              number(total.planned) +
+              "</b><small>" +
+              number(total.available) +
+              "</small></td></tr>"
+            );
+          })
+          .join("") +
+        "</tbody></table></div></section>"
+      );
+    }
+    function openLoadCell(person, start) {
+      const load = weekLoad(person, start),
+        absences = allAbsences().filter(
+          (item) =>
+            item.person === person && item.from <= start + 6 && item.to >= start,
+        );
+      const taskRows = load.entries
+        .sort((a, b) => a.from - b.from || a.task.name.localeCompare(b.task.name))
+        .map((entry) => [
+          '<button type="button" class="link" onclick="openProjectTask(' +
+            esc(JSON.stringify(entry.project.id)) +
+            "," +
+            esc(JSON.stringify(entry.task.id)) +
+            ')">' +
+            esc(entry.task.name) +
+            "</button>",
+          esc(entry.project.name),
+          short(entry.from) + " — " + short(entry.to),
+          number(entry.hours) + " ч",
+        ]);
+      modal(
+        "Загрузка · " + esc(person),
+        '<div class="load-summary"><b>Неделя ' +
+          short(start) +
+          " — " +
+          short(start + 6) +
+          "</b><span>План: " +
+          number(load.planned) +
+          " ч</span><span>Доступно: " +
+          number(load.available) +
+          " ч</span><span>Свободно: " +
+          number(load.free) +
+          ' ч</span></div>' +
+          (load.overloaded
+            ? '<p class="load-warning">Перегрузка: план превышает доступность на ' +
+              number(load.planned - load.available) +
+              " ч.</p>"
+            : "") +
+          (taskRows.length
+            ? simpleTable(["Задача", "Проект", "Период", "Часы"], taskRows)
+            : '<p class="muted">На эту неделю задач нет.</p>') +
+          (absences.length
+            ? "<h3>Отсутствия</h3>" +
+              simpleTable(
+                ["Период", "Тип", "Комментарий"],
+                absences.map((item) => [
+                  short(item.from) + " — " + short(item.to),
+                  esc(item.type),
+                  esc(item.note || "—"),
+                ]),
+              )
+            : "") +
+          '<div class="flex load-actions">' +
+          btn("", "Изменить норму", "editTeamCapacity()") +
+          btn("plus", "Добавить отсутствие", "editAbsence()") +
+          "</div>",
+        null,
+      );
+    }
+    function editTeamCapacity() {
+      const names = allPeople();
+      if (!names.length) return alert("Сначала назначьте исполнителей задачам.");
+      modal(
+        "Норма команды",
+        '<p class="wide muted">Норма действует во всех проектах. Если у сотрудника не задана общая норма, берётся норма проекта или 8 ч/день.</p>' +
+          names
+            .map((name, index) =>
+              field(
+                name,
+                "cap" + index,
+                teamCapacity(name),
+                "number",
+                'min="0" max="24" step="0.5" required',
+              ),
+            )
+            .join(""),
+        (fields) =>
+          change(() => {
+            const team = teamState();
+            team.capacity = names.map((name, index) => ({
+              name,
+              hours: Math.max(0, Number(fields["cap" + index]) || 0),
+            }));
+          }),
+      );
+    }
+    function openProject(projectId) {
+      const index = allProjects().findIndex(
+        (project) => project.id === projectId,
+      );
+      if (index < 0) return;
+      ui.nav = "chart";
+      prefs.nav = "chart";
+      savePrefs();
+      switchProject(index);
+    }
+    function openProjectTask(projectId, taskId) {
+      const index = allProjects().findIndex(
+        (project) => project.id === projectId,
+      );
+      if (index < 0) return;
+      ui.nav = "chart";
+      prefs.nav = "chart";
+      savePrefs();
+      switchProject(index);
+      openTask(taskId);
+    }
+    function showGlobalLoad() {
+      ui.nav = "team";
+      prefs.nav = "team";
+      ui.teamTab = "all";
+      prefs.teamTab = "all";
+      savePrefs();
+      render(true);
+    }
+    function portfolio() {
+      const projects = allProjects();
+      if (!projects.length)
+        return empty(
+          "Портфеля пока нет",
+          "Создайте проект или загрузите пример.",
+          btn("plus", "Новый проект", "newProject()", "btn-primary"),
+        );
+      const allTasks = projects.flatMap((project) =>
+          (project.tasks || []).filter((task) => task.type !== "group"),
+        ),
+        overdue = projects.reduce(
+          (sum, project) => sum + projectOverdue(project).length,
+          0,
+        ),
+        weeks = globalWeeks(),
+        people = allPeople(),
+        overloaded = people
+          .map((person) => {
+            const rows = weeks
+              .map((start) => weekLoad(person, start))
+              .filter((load) => load.overloaded);
+            return { person, rows };
+          })
+          .filter((item) => item.rows.length),
+        metrics = [
+          ["Проектов", projects.length],
+          ["Задач", allTasks.length],
+          ["Просрочено", overdue],
+          ["Перегружено людей", overloaded.length],
+        ],
+        projectRows = projects.map((project) => {
+          const range = projectRange(project),
+            tasks = (project.tasks || []).filter(
+              (task) => task.type !== "group",
+            ),
+            done = tasks.filter((task) => state(task) === 2).length;
+          return [
+            '<button type="button" class="link" onclick="openProject(' +
+              esc(JSON.stringify(project.id)) +
+              ')">' +
+              esc(project.name) +
+              "</button>",
+            range ? short(range.from) + " — " + short(range.to) : "—",
+            tasks.length,
+            done + " / " + tasks.length,
+            projectOverdue(project).length,
+            [...new Set(tasks.map((task) => task.a).filter(Boolean))].length,
+            btn("", "Открыть", "openProject(" + esc(JSON.stringify(project.id)) + ")"),
+          ];
+        }),
+        overdueRows = projects.flatMap((project) =>
+          projectOverdue(project).map((task) => [
+            '<button type="button" class="link" onclick="openProjectTask(' +
+              esc(JSON.stringify(project.id)) +
+              "," +
+              esc(JSON.stringify(task.id)) +
+              ')">' +
+              esc(task.name) +
+              "</button>",
+            esc(project.name),
+            esc(task.a || "—"),
+            esc(iso(projectDeadline(project, task))),
+          ]),
+        ),
+        overloadRows = overloaded
+          .sort((a, b) => b.rows.length - a.rows.length)
+          .map((item) => {
+            const first = item.rows[0],
+              projects = [
+                ...new Set(first.entries.map((entry) => entry.project.name)),
+              ];
+            return [
+              avatar(item.person) + " " + esc(item.person),
+              item.rows.length,
+              short(first.start) + " — " + short(first.finish),
+              number(first.planned) + " / " + number(first.available) + " ч",
+              esc(projects.join(", ") || "—"),
+              btn("", "Показать", "openLoadCell(" + esc(JSON.stringify(item.person)) + "," + first.start + ")"),
+            ];
+          });
+      return (
+        '<section class="section"><div class="flex"><h2>Портфель проектов</h2><div class=space></div>' +
+        btn("team", "Загрузка команды", "showGlobalLoad()", "btn-primary") +
+        '</div><div class="metrics">' +
+        metrics
+          .map(
+            ([label, value]) =>
+              '<div class="metric"><small>' +
+              label +
+              "</small><strong>" +
+              value +
+              "</strong></div>",
+          )
+          .join("") +
+        "</div><h2>Проекты</h2>" +
+        simpleTable(
+          ["Проект", "Период", "Задач", "Готово", "Просрочено", "Людей", ""],
+          projectRows,
+        ) +
+        "<h2>Проблемные задачи</h2>" +
+        (overdueRows.length
+          ? simpleTable(
+              ["Задача", "Проект", "Исполнитель", "Дедлайн"],
+              overdueRows.slice(0, 100),
+            )
+          : '<p class="muted">Просроченных задач нет.</p>') +
+        "<h2>Перегруженные сотрудники</h2>" +
+        (overloadRows.length
+          ? simpleTable(
+              ["Сотрудник", "Недель", "Ближайшая", "План / доступно", "Проекты", ""],
+              overloadRows,
+            )
+          : '<p class="muted">Перегрузок по доступности нет.</p>') +
+        "</section>"
       );
     }
     const columnDefs = [
@@ -4288,10 +5074,10 @@
       const people = [
           ...new Set([
             ...peopleIn(tasks),
-            ...(P.absences || []).map((item) => item.person),
+            ...allAbsences().map((item) => item.person),
           ]),
         ].sort(),
-        absences = [...(P.absences || [])].sort(
+        absences = [...allAbsences()].sort(
           (a, b) => a.from - b.from || a.person.localeCompare(b.person, "ru"),
         );
       if (!people.length)
@@ -4352,7 +5138,7 @@
       );
     }
     function editAbsence(id) {
-      const current = (P.absences || []).find((item) => item.id === id),
+      const current = allAbsences().find((item) => item.id === id),
         people = absencePeople();
       if (!people.length)
         return alert("Сначала назначьте исполнителя в карточке задачи.");
@@ -4413,10 +5199,15 @@
               type: fields.type,
               note: (fields.note || "").trim(),
             };
-            P.absences = P.absences || [];
-            const index = P.absences.findIndex((entry) => entry.id === item.id);
-            if (index < 0) P.absences.push(item);
-            else P.absences[index] = item;
+            const team = teamState();
+            team.absences = team.absences.filter(
+              (entry) => entry.id !== item.id,
+            );
+            for (const project of allProjects())
+              project.absences = (project.absences || []).filter(
+                (entry) => entry.id !== item.id,
+              );
+            team.absences.push(item);
             if (P.calendar?.autoShift) shiftTasksForAbsence(item);
           }),
         current
@@ -4428,7 +5219,12 @@
     function removeAbsence(id) {
       if (!confirm("Удалить отсутствие?")) return;
       change(() => {
-        P.absences = (P.absences || []).filter((item) => item.id !== id);
+        const team = teamState();
+        team.absences = team.absences.filter((item) => item.id !== id);
+        for (const project of allProjects())
+          project.absences = (project.absences || []).filter(
+            (item) => item.id !== id,
+          );
       });
     }
     function timesheet(tasks) {
@@ -6437,6 +7233,297 @@
         "></label>"
       );
     }
+    function assignmentCandidates(task) {
+      const from = task.s,
+        to = end(task),
+        taskHours =
+          workingDaysBetween(from, to) * Math.max(0, Number(task.h) || 0);
+      return allPeople()
+        .map((name) => {
+          const entries = plannedEntries(name, from, to, {
+              projectId: P.id,
+              taskId: task.id,
+            }),
+            busy = entries.reduce((sum, entry) => sum + entry.hours, 0),
+            available = availableHours(name, from, to),
+            absences = allAbsences().filter(
+              (item) =>
+                item.person === name && item.from <= to && item.to >= from,
+            );
+          return {
+            name,
+            entries,
+            absences,
+            busy,
+            available,
+            free: available - busy,
+            taskHours,
+            fits: !absences.length && available - busy >= taskHours - 0.01,
+          };
+        })
+        .sort(
+          (a, b) =>
+            Number(b.fits) - Number(a.fits) ||
+            Number(!a.absences.length) - Number(!b.absences.length) ||
+            b.free - a.free ||
+            a.name.localeCompare(b.name, "ru"),
+        );
+    }
+    function assignmentHelper(task) {
+      if (!task || task.type !== "task" || !task.n || task.id == null) return "";
+      const candidates = assignmentCandidates(task).slice(0, 8);
+      if (!candidates.length) return "";
+      return (
+        '<div class="assignment-helper pfield-wide"><div class="assignment-head"><b>Кто свободен</b><small>На ' +
+        short(task.s) +
+        " — " +
+        short(end(task)) +
+        " · задача " +
+        number(candidates[0].taskHours) +
+        " ч</small></div>" +
+        '<div class="candidate-list">' +
+        candidates
+          .map((item) => {
+            const conflict = item.entries[0],
+              absence = item.absences[0],
+              note = absence
+                ? absence.type +
+                  ": " +
+                  short(absence.from) +
+                  " — " +
+                  short(absence.to)
+                : conflict
+                  ? "Занят: " +
+                    conflict.task.name +
+                    " · " +
+                    conflict.project.name
+                  : item.fits
+                    ? "Свободен на задачу"
+                    : "Не хватает " + number(item.taskHours - item.free) + " ч";
+            return (
+              '<button type="button" class="candidate ' +
+              (item.fits ? "candidate-free" : "candidate-busy") +
+              '" title="' +
+              esc(note) +
+              '" onclick="panelSet(\'a\',' +
+              esc(JSON.stringify(item.name)) +
+              ')">' +
+              avatar(item.name) +
+              '<span class="candidate-name">' +
+              esc(item.name) +
+              "</span><small>" +
+              (item.fits ? "свободно " + number(item.free) + " ч" : note) +
+              "</small></button>"
+            );
+          })
+          .join("") +
+        "</div></div>"
+      );
+    }
+    function simulateProject(project, mutate) {
+      const previous = { P, T, leaves, taskEnds, project: db.projects[db.i] },
+        clone = copy(project);
+      try {
+        db.projects[db.i] = clone;
+        calc();
+        if (mutate) {
+          mutate(clone);
+          calc();
+        }
+        const ends = new Map(taskEnds),
+          range = projectRange(clone);
+        return {
+          finish: range ? range.to : null,
+          ends,
+          project: clone,
+        };
+      } catch (error) {
+        return { error: error.message };
+      } finally {
+        db.projects[db.i] = previous.project;
+        P = previous.P;
+        T = previous.T;
+        leaves = previous.leaves;
+        taskEnds = previous.taskEnds;
+      }
+    }
+    function whatIf() {
+      const x = find(ui.drawer && ui.drawer.id);
+      if (!x || x.type !== "task") return;
+      const peopleOptions = allPeople()
+        .map((name) => opt(name, name, x.a))
+        .join("");
+      modal(
+        "Что будет, если…",
+        '<p class="wide muted">Сценарий считается на копии проекта и не меняет данные, пока вы не нажмёте «Применить».</p>' +
+          field(
+            "Сдвинуть старт на, дней",
+            "days",
+            "0",
+            "number",
+            'min="-3650" max="3650" step="1"',
+          ) +
+          select(
+            "Новый исполнитель",
+            "assignee",
+            opt("", "— не менять —", "") + peopleOptions,
+          ) +
+          field(
+            "Временный отпуск с",
+            "absenceFrom",
+            "",
+            "date",
+          ) +
+          field(
+            "по",
+            "absenceTo",
+            "",
+            "date",
+          ) +
+          '<small class="wide">Отпуск добавляется выбранному исполнителю (или текущему, если исполнитель не меняется) и не сохраняется до применения.</small>',
+        (fields) => {
+          const days = Number(fields.days || 0),
+            assignee = String(fields.assignee || "").trim(),
+            absenceFrom = fields.absenceFrom
+              ? Date.parse(fields.absenceFrom) / day
+              : null,
+            absenceTo = fields.absenceTo
+              ? Date.parse(fields.absenceTo) / day
+              : null;
+          if (!Number.isSafeInteger(days))
+            return alert("Сдвиг должен быть целым числом дней.");
+          if (
+            (absenceFrom !== null && !Number.isSafeInteger(absenceFrom)) ||
+            (absenceTo !== null && !Number.isSafeInteger(absenceTo))
+          )
+            return alert("Проверьте даты временного отпуска.");
+          if (
+            (absenceFrom === null) !== (absenceTo === null) ||
+            (absenceFrom !== null && absenceFrom > absenceTo)
+          )
+            return alert("Укажите обе даты отпуска, начало не позже окончания.");
+          showWhatIfResult(x, {
+            days,
+            assignee,
+            absenceFrom,
+            absenceTo,
+          });
+        },
+        "",
+        "Рассчитать",
+      );
+    }
+    function showWhatIfResult(task, scenario) {
+      const taskId = task.id,
+        baseline = simulateProject(P),
+        variant = simulateProject(P, (clone) => {
+          const changed = clone.tasks.find((item) => item.id === taskId);
+          if (!changed) throw Error("Задача не найдена в проекте");
+          if (scenario.days) {
+            if (clone.calendar) changed.requested = (changed.requested ?? changed.s) + scenario.days;
+            else changed.s += scenario.days;
+          }
+          if (scenario.assignee) changed.a = scenario.assignee;
+          if (scenario.absenceFrom !== null) {
+            clone.absences = clone.absences || [];
+            clone.absences.push({
+              id: "scenario-" + uid(),
+              person: scenario.assignee || changed.a,
+              from: scenario.absenceFrom,
+              to: scenario.absenceTo,
+              type: "Что если",
+              note: "Временный сценарий",
+            });
+          }
+        }),
+        error = baseline.error || variant.error;
+      if (error)
+        return modal(
+          "Сценарий не рассчитан",
+          '<p class="wide">' + esc(error) + "</p>",
+          null,
+        );
+      const baselineTask = baseline.project.tasks.find((item) => item.id === taskId),
+        variantTask = variant.project.tasks.find((item) => item.id === taskId),
+        baselineEnd = baselineTask ? baseline.ends.get(taskId) : null,
+        variantEnd = variantTask ? variant.ends.get(taskId) : null,
+        finishDelta =
+          baseline.finish != null && variant.finish != null
+            ? variant.finish - baseline.finish
+            : 0,
+        taskDelta =
+          baselineEnd != null && variantEnd != null
+            ? variantEnd - baselineEnd
+            : 0,
+        absenceConflict =
+          scenario.absenceFrom !== null &&
+          variantTask &&
+          scenario.absenceFrom <= (variantEnd ?? variantTask.s) &&
+          scenario.absenceTo >= variantTask.s;
+      modal(
+        "Результат сценария",
+        '<div class="whatif-result"><div class="whatif-row"><span>Срок проекта</span><b>' +
+          (baseline.finish == null ? "—" : short(baseline.finish)) +
+          " → " +
+          (variant.finish == null ? "—" : short(variant.finish)) +
+          "</b><small>" +
+          (finishDelta ? (finishDelta > 0 ? "+" : "") + finishDelta + " дн." : "без изменений") +
+          '</small></div><div class="whatif-row"><span>Задача</span><b>' +
+          (baselineEnd == null ? "—" : short(baselineEnd)) +
+          " → " +
+          (variantEnd == null ? "—" : short(variantEnd)) +
+          "</b><small>" +
+          (taskDelta ? (taskDelta > 0 ? "+" : "") + taskDelta + " дн." : "без изменений") +
+          "</small></div>" +
+          (scenario.assignee
+            ? '<div class="whatif-row"><span>Исполнитель</span><b>' +
+              esc(task.a || "—") +
+              " → " +
+              esc(scenario.assignee) +
+              "</b></div>"
+            : "") +
+          (scenario.absenceFrom !== null
+            ? '<div class="whatif-row"><span>Временный отпуск</span><b>' +
+              short(scenario.absenceFrom) +
+              " — " +
+              short(scenario.absenceTo) +
+              "</b><small>" +
+              (absenceConflict
+                ? "пересекается с задачей"
+                : "не пересекается с задачей") +
+              "</small></div>"
+            : "") +
+          "</div>" +
+          '<p class="wide muted">Это прогноз по текущим зависимостям и календарю. Изменения появятся только после «Применить».</p>',
+        () => applyWhatIf(taskId, scenario),
+        "",
+        "Применить",
+      );
+    }
+    function applyWhatIf(taskId, scenario) {
+      change(() => {
+        const task = find(taskId);
+        if (!task) throw Error("Задача не найдена");
+        if (scenario.days) {
+          if (P.calendar)
+            task.requested = (task.requested ?? task.s) + scenario.days;
+          else task.s += scenario.days;
+        }
+        if (scenario.assignee) task.a = scenario.assignee;
+        if (scenario.absenceFrom !== null) {
+          const item = {
+            id: uid(),
+            person: scenario.assignee || task.a,
+            from: scenario.absenceFrom,
+            to: scenario.absenceTo,
+            type: "Что если",
+            note: "Добавлено из сценария",
+          };
+          teamState().absences.push(item);
+          if (P.calendar?.autoShift) shiftTasksForAbsence(item);
+        }
+      });
+    }
     function panelPicker(labelText, name, optionsHtml, attrs = "") {
       return (
         '<label class="pfield"><span>' +
@@ -6588,6 +7675,7 @@
           x.a,
           attrs("a", 'list="people-list" placeholder="Имя"'),
         ) +
+        (draft ? "" : assignmentHelper(x)) +
         panelField(
           "Начало",
           "s",
@@ -6639,6 +7727,11 @@
         ">" +
         esc(x.note || "") +
         "</textarea></label>" +
+        (!draft && x.type === "task"
+          ? '<div class="whatif-strip pfield-wide">' +
+            btn("", "Что будет, если…", "whatIf()") +
+            "</div>"
+          : "") +
         (() => {
           const warnings = absenceWarnings(x);
           if (!warnings.length) return "";
