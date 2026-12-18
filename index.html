@@ -604,7 +604,1551 @@
       max-width: 100%;
     }
   </style>
+  <style id="v2">
+    /* GantPro v2 — дизайн-система */
+    :root {
+      --g-bg: #f4f5f7;
+      --g-surface: #fff;
+      --g-surface-2: #eef0f4;
+      --g-surface-3: #e6e9ef;
+      --g-border: #e2e5ea;
+      --g-border-2: #cdd3dc;
+      --g-text: #1b2330;
+      --g-muted: #5f6b7c;
+      --g-faint: #8d97a6;
+      --g-accent: #265fdb;
+      --g-accent-2: #1d4fc0;
+      --g-accent-soft: #e9f0ff;
+      --g-accent-line: #cfdeff;
+      --g-ok: #0e8f6f;
+      --g-ok-soft: #e3f6ef;
+      --g-warn: #a86411;
+      --g-warn-soft: #fbf0dd;
+      --g-err: #c8332c;
+      --g-err-soft: #fdeceb;
+      --g-r-s: 7px;
+      --g-r-m: 11px;
+      --g-r-l: 15px;
+      --g-sh1: 0 1px 2px rgba(23, 32, 48, 0.07);
+      --g-sh2: 0 14px 34px rgba(23, 32, 48, 0.16);
+      --g-font:
+        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+      --line: #e2e5ea;
+      --blue: #265fdb;
+    }
+    html,
+    body {
+      height: 100%;
+    }
+    body {
+      margin: 0;
+      background: var(--g-bg);
+      color: var(--g-text);
+      font:
+        13.5px/1.45 var(--g-font);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      color-scheme: light;
+    }
+    #app {
+      display: grid;
+      grid-template-columns: 212px minmax(0, 1fr);
+      height: 100dvh;
+      background: var(--g-bg);
+    }
+    #app.nav-collapsed {
+      grid-template-columns: 64px minmax(0, 1fr);
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100dvh;
+      background: var(--g-surface);
+    }
+    /* ---------- сайдбар ---------- */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      background: var(--g-surface);
+      border-right: 1px solid var(--g-border);
+      padding: 14px 10px 12px;
+      min-height: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 16px;
+      color: var(--g-text);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--g-accent);
+      display: grid;
+      gap: 3px;
+      padding: 7px;
+      flex: none;
+    }
+    .brand-mark i {
+      display: block;
+      height: 3.5px;
+      background: #fff;
+      border-radius: 1px;
+      width: 12px;
+    }
+    .brand-mark i:nth-child(2) {
+      margin-left: 4px;
+    }
+    .brand-mark i:last-child {
+      margin-left: 2px;
+      width: 9px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: none;
+      color: var(--g-muted);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .nav-item svg {
+      flex: none;
+    }
+    .nav-item:hover {
+      background: var(--g-surface-2);
+      color: var(--g-text);
+    }
+    .nav-item.on {
+      background: var(--g-accent-soft);
+      border-color: var(--g-accent-line);
+      color: var(--g-accent);
+    }
+    .sidebar .space {
+      flex: 1;
+    }
+    .sidebar-foot {
+      display: grid;
+      gap: 2px;
+      border-top: 1px solid var(--g-border);
+      padding-top: 8px;
+    }
+    #app.nav-collapsed .sidebar .label,
+    #app.nav-collapsed .sidebar .brand span {
+      display: none;
+    }
+    #app.nav-collapsed .nav-item {
+      justify-content: center;
+      padding: 0;
+    }
+    #app.nav-collapsed .brand {
+      justify-content: center;
+      padding: 4px 0 16px;
+    }
+    /* ---------- шапка ---------- */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 58px;
+      padding: 0 14px;
+      background: var(--g-surface);
+      border-bottom: 1px solid var(--g-border);
+      flex: none;
+    }
+    .project-select {
+      font-weight: 700;
+      font-size: 15px;
+      border: 0;
+      background: transparent;
+      padding: 6px 8px;
+      border-radius: 8px;
+      max-width: 34vw;
+      color: var(--g-text);
+    }
+    .project-select:hover {
+      background: var(--g-surface-2);
+    }
+    .search {
+      position: relative;
+      flex: 1;
+      max-width: 420px;
+      min-width: 120px;
+    }
+    .search svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--g-faint);
+      pointer-events: none;
+    }
+    .search input {
+      width: 100%;
+      height: 34px;
+      padding: 0 12px 0 32px;
+      border-radius: 9px;
+      border: 1px solid var(--g-border);
+      background: var(--g-surface-2);
+      font-size: 13px;
+    }
+    .search input:focus {
+      background: #fff;
+    }
+    .topbar .grow {
+      flex: 1;
+    }
+    /* ---------- кнопки ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--g-border);
+      background: var(--g-surface);
+      color: var(--g-text);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      min-width: 0;
+      transition:
+        background 0.12s,
+        border-color 0.12s,
+        color 0.12s;
+    }
+    .btn:hover {
+      background: var(--g-surface-2);
+      border-color: var(--g-border-2);
+      color: var(--g-text);
+    }
+    .btn:active {
+      transform: translateY(0.5px);
+    }
+    .btn:disabled {
+      opacity: 0.38;
+      cursor: default;
+      pointer-events: none;
+    }
+    .btn-primary,
+    button.primary {
+      background: var(--g-accent);
+      border-color: var(--g-accent);
+      color: #fff;
+    }
+    .btn-primary:hover,
+    button.primary:hover {
+      background: var(--g-accent-2);
+      border-color: var(--g-accent-2);
+      color: #fff;
+    }
+    .btn-ghost,
+    button.flat {
+      border-color: transparent;
+      background: transparent;
+      color: var(--g-muted);
+    }
+    .btn-ghost:hover,
+    button.flat:hover {
+      background: var(--g-surface-2);
+      color: var(--g-text);
+    }
+    .btn-danger,
+    button.danger {
+      color: var(--g-err);
+      border-color: var(--g-err-soft);
+      background: var(--g-err-soft);
+    }
+    .btn-danger:hover,
+    button.danger:hover {
+      background: #fbdedb;
+      color: var(--g-err);
+      border-color: #f3c4c0;
+    }
+    .btn-icon {
+      width: 32px;
+      padding: 0;
+    }
+    .btn-sm {
+      height: 28px;
+      padding: 0 9px;
+      font-size: 12.5px;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--g-surface-2);
+      border: 1px solid var(--g-border);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg button {
+      height: 26px;
+      border: 0;
+      background: transparent;
+      padding: 0 10px;
+      border-radius: 7px;
+      color: var(--g-muted);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .seg button:hover {
+      color: var(--g-text);
+    }
+    .seg button.on {
+      background: #fff;
+      color: var(--g-text);
+      box-shadow: var(--g-sh1);
+    }
+    /* ---------- чип сохранения ---------- */
+    .savechip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 15px;
+      border: 1px solid var(--g-border);
+      background: var(--g-surface-2);
+      color: var(--g-muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      max-width: 240px;
+    }
+    .savechip i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--g-faint);
+      flex: none;
+    }
+    .savechip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .savechip.ok {
+      background: var(--g-ok-soft);
+      border-color: #c6ebdf;
+      color: var(--g-ok);
+    }
+    .savechip.ok i {
+      background: var(--g-ok);
+    }
+    .savechip.warn {
+      background: var(--g-warn-soft);
+      border-color: #f0dcb8;
+      color: var(--g-warn);
+    }
+    .savechip.warn i {
+      background: var(--g-warn);
+    }
+    .savechip.err {
+      background: var(--g-err-soft);
+      border-color: #f3c4c0;
+      color: var(--g-err);
+    }
+    .savechip.err i {
+      background: var(--g-err);
+    }
+    /* ---------- панель инструментов ---------- */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 46px;
+      padding: 6px 14px;
+      background: var(--g-surface);
+      border-bottom: 1px solid var(--g-border);
+      flex-wrap: wrap;
+      flex: none;
+    }
+    .toolbar .grow {
+      flex: 1;
+    }
+    .counters {
+      color: var(--g-muted);
+      font-size: 12px;
+      white-space: nowrap;
+      padding-left: 6px;
+    }
+    .counters b {
+      color: var(--g-text);
+      font-weight: 600;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--g-border);
+      background: #fbfcfe;
+      flex: none;
+    }
+    .chip-filter {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 25px;
+      padding: 0 9px;
+      border-radius: 13px;
+      border: 1px solid var(--g-accent-line);
+      background: var(--g-accent-soft);
+      color: var(--g-accent);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .chip-filter button {
+      border: 0;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+      padding: 0;
+      display: inline-flex;
+      opacity: 0.7;
+    }
+    .chip-filter button:hover {
+      opacity: 1;
+    }
+    .badge {
+      min-width: 17px;
+      height: 17px;
+      border-radius: 9px;
+      background: var(--g-accent);
+      color: #fff;
+      font-size: 10.5px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0 5px;
+      font-weight: 600;
+    }
+    /* ---------- выпадающие меню ---------- */
+    .dd {
+      position: relative;
+    }
+    .dd > summary {
+      list-style: none;
+      display: inline-flex;
+    }
+    .dd > summary::-webkit-details-marker {
+      display: none;
+    }
+    .dd-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 60;
+      min-width: 260px;
+      max-width: min(360px, 92vw);
+      background: #fff;
+      border: 1px solid var(--g-border);
+      border-radius: 12px;
+      box-shadow: var(--g-sh2);
+      padding: 8px;
+      display: grid;
+      gap: 6px;
+    }
+    .dd-menu .btn {
+      justify-content: flex-start;
+      width: 100%;
+      border-color: transparent;
+      background: transparent;
+      height: 32px;
+    }
+    .dd-menu .btn:hover {
+      background: var(--g-surface-2);
+    }
+    .dd-menu label {
+      font-size: 12px;
+      color: var(--g-muted);
+    }
+    .dd-menu .dd-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: var(--g-faint);
+      padding: 4px 6px 0;
+    }
+    .dd-menu .row-actions {
+      display: flex;
+      gap: 6px;
+      padding-top: 2px;
+    }
+    .dd-menu .row-actions .btn {
+      flex: 1;
+      justify-content: center;
+    }
+    .view-pop {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 65;
+      width: 300px;
+      background: #fff;
+      border: 1px solid var(--g-border);
+      border-radius: 12px;
+      box-shadow: var(--g-sh2);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    /* ---------- вид ---------- */
+    #view {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background: var(--g-surface);
+      position: relative;
+    }
+    .section {
+      padding: 20px;
+      min-width: 0;
+      background: #f6f7fa;
+      min-height: 100%;
+    }
+    .section h2 {
+      margin: 0 0 14px;
+      font-size: 17px;
+      letter-spacing: 0.1px;
+    }
+    .section .flex h2 {
+      margin: 0;
+    }
+    .section .flex {
+      margin-bottom: 14px;
+    }
+    .metrics {
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .metric {
+      display: grid;
+      gap: 8px;
+      padding: 14px 16px;
+      border: 1px solid var(--g-border);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: var(--g-sh1);
+    }
+    .metric strong {
+      font-size: 21px;
+    }
+    .report-table {
+      overflow: auto;
+      background: #fff;
+      border: 1px solid var(--g-border);
+      border-radius: 12px;
+      margin: 0 0 20px;
+    }
+    /* ---------- диаграмма ---------- */
+    .row {
+      height: var(--h);
+      display: flex;
+      width: max-content;
+      border-bottom: 1px solid var(--g-border);
+    }
+    .row:hover .left,
+    .row:hover .track {
+      background-color: #f7f9fd;
+    }
+    .left {
+      display: grid;
+      grid-template-columns: 42px 1fr 54px 74px 74px 53px;
+      width: var(--left);
+      align-items: center;
+      background: #fff;
+      position: sticky;
+      left: 0;
+      z-index: 4;
+      border-right: 1px solid var(--g-border);
+      font-size: 13px;
+      flex: none;
+    }
+    .left > div {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-right: 1px solid #f0f2f6;
+      min-width: 0;
+    }
+    .left > div:nth-child(2) {
+      justify-content: start;
+      padding-left: 12px;
+    }
+    .left > div:first-child {
+      color: var(--g-faint);
+      font-size: 12px;
+    }
+    .head {
+      position: sticky;
+      top: 0;
+      z-index: 7;
+      height: 64px;
+      color: var(--g-muted);
+      font-size: 12px;
+    }
+    .head .left,
+    .axis,
+    .group .left {
+      background: #f8f9fb;
+    }
+    .axis > div {
+      border-right: 1px solid var(--g-border);
+    }
+    .axis .month {
+      border-bottom: 1px solid var(--g-border);
+      font-weight: 600;
+    }
+    .bar {
+      border-radius: 8px;
+      box-shadow: var(--g-sh1);
+      font-size: 11px;
+    }
+    .summary {
+      background: #3e4c60;
+    }
+    .weekend {
+      background: #eff3f9;
+    }
+    .today {
+      background: var(--g-accent);
+      color: #fff;
+    }
+    .track {
+      background-image:
+        linear-gradient(to right, #eef1f5 1px, transparent 1px), var(--week);
+    }
+    .hide-weekends .track {
+      --week: linear-gradient(transparent, transparent);
+    }
+    .hide-weekends .weekend {
+      background: transparent;
+    }
+    /* ---------- доска ---------- */
+    .board {
+      display: flex;
+      padding: 16px;
+      gap: 12px;
+      background: #f6f7fa;
+      min-height: 100%;
+      align-items: flex-start;
+    }
+    .col {
+      min-width: 260px;
+      flex: 1;
+      background: var(--g-surface-2);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .col > b {
+      display: block;
+      padding: 4px 6px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--g-muted);
+    }
+    .card {
+      padding: 12px;
+      background: #fff;
+      margin: 0 0 8px;
+      border-radius: 10px;
+      border: 1px solid var(--g-border);
+      cursor: pointer;
+      box-shadow: var(--g-sh1);
+    }
+    .card:hover {
+      border-color: var(--g-accent-line);
+      box-shadow: 0 2px 10px rgba(38, 95, 219, 0.1);
+    }
+    .col-empty {
+      border: 1px dashed var(--g-border-2);
+      border-radius: 10px;
+      padding: 14px;
+      color: var(--g-faint);
+      font-size: 12px;
+      text-align: center;
+    }
+    /* ---------- таблицы и списки ---------- */
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      background: #fff;
+    }
+    td,
+    th {
+      padding: 9px 12px;
+      border: 0;
+      border-bottom: 1px solid var(--g-border);
+      white-space: nowrap;
+      text-align: left;
+      font-size: 13px;
+    }
+    th {
+      background: #f8f9fb;
+      color: var(--g-muted);
+      font-weight: 600;
+      font-size: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    tr:hover td {
+      background: #fafbfd;
+    }
+    .task-link {
+      max-width: 100%;
+      display: inline-block;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border: 0;
+      background: transparent;
+      padding: 3px;
+      color: var(--g-text);
+      font-weight: 500;
+    }
+    .task-link:hover {
+      color: var(--g-accent);
+    }
+    /* ---------- календарь ---------- */
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(100px, 1fr));
+      overflow: auto;
+      border: 1px solid var(--g-border);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .calendar-grid > b,
+    .calendar-cell {
+      background: #fff;
+      border: 0;
+      border-bottom: 1px solid var(--g-border);
+      border-right: 1px solid var(--g-border);
+      padding: 5px;
+    }
+    .calendar-grid > b {
+      text-align: center;
+      background: #f8f9fb;
+      color: var(--g-muted);
+      font-size: 12px;
+      padding: 8px 4px;
+    }
+    .calendar-cell {
+      min-height: 106px;
+      min-width: 0;
+    }
+    .calendar-cell.outside {
+      background: #f4f5f8;
+    }
+    .calendar-cell.current {
+      background: #eef4ff;
+    }
+    .calendar-task {
+      border-left: 3px solid var(--task-color);
+      background: #f2f4f8;
+      margin-bottom: 3px;
+      border-radius: 4px;
+    }
+    .date-label {
+      font-size: 12px;
+      color: var(--g-muted);
+    }
+    /* ---------- диалоги ---------- */
+    dialog {
+      border: none;
+      border-radius: 16px;
+      width: min(560px, 96vw);
+      padding: 0;
+      color: var(--g-text);
+      box-shadow: var(--g-sh2);
+      background: #fff;
+    }
+    dialog::backdrop {
+      background: rgba(16, 24, 40, 0.42);
+    }
+    dialog form {
+      padding: 20px 22px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 13px;
+    }
+    dialog h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    dialog details {
+      min-width: 0;
+      border-top: 1px solid var(--g-border);
+      padding: 8px 0;
+    }
+    dialog details input[type="checkbox"] {
+      width: auto;
+    }
+    label {
+      display: grid;
+      gap: 5px;
+      color: var(--g-muted);
+      font-size: 12.5px;
+      min-width: 0;
+    }
+    label > * {
+      color: var(--g-text);
+      width: 100%;
+    }
+    .wide {
+      grid-column: 1/-1;
+    }
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: var(--g-text);
+      background: #fff;
+      border: 1px solid var(--g-border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      min-width: 0;
+      transition:
+        border-color 0.12s,
+        box-shadow 0.12s;
+    }
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--g-accent);
+      box-shadow: 0 0 0 3px rgba(38, 95, 219, 0.16);
+    }
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+    .muted,
+    small {
+      color: var(--g-muted);
+    }
+    .avatar {
+      border-radius: 50%;
+      font-size: 10px;
+      font-weight: 700;
+      width: 27px;
+      height: 27px;
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+    }
+    .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .name:hover {
+      color: var(--g-accent);
+    }
+    /* ---------- боковая панель задачи ---------- */
+    #panel {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      pointer-events: none;
+    }
+    #panel.open {
+      pointer-events: auto;
+    }
+    .drawer-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(16, 24, 40, 0.34);
+      opacity: 0;
+      transition: opacity 0.18s;
+    }
+    #panel.open .drawer-backdrop {
+      opacity: 1;
+    }
+    .drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      height: 100%;
+      width: min(460px, 100%);
+      background: #fff;
+      border-left: 1px solid var(--g-border);
+      box-shadow: var(--g-sh2);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(26px);
+      opacity: 0;
+      transition:
+        transform 0.18s,
+        opacity 0.18s;
+    }
+    #panel.open .drawer {
+      transform: none;
+      opacity: 1;
+    }
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--g-border);
+    }
+    .drawer-head h2 {
+      font-size: 16px;
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .drawer-head .grow {
+      flex: 1;
+    }
+    .drawer-tabs {
+      display: flex;
+      gap: 2px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--g-border);
+      flex: none;
+    }
+    .drawer-tabs button {
+      height: 38px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: none;
+      color: var(--g-muted);
+      font: inherit;
+      font-weight: 500;
+      padding: 0 10px;
+      cursor: pointer;
+    }
+    .drawer-tabs button:hover {
+      color: var(--g-text);
+    }
+    .drawer-tabs button.on {
+      color: var(--g-accent);
+      border-color: var(--g-accent);
+    }
+    .drawer-body {
+      flex: 1;
+      overflow: auto;
+      padding: 16px 18px 24px;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+    .drawer-foot {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--g-border);
+      background: #fbfcfe;
+      flex: none;
+    }
+    .drawer-foot .grow {
+      flex: 1;
+    }
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .field {
+      display: grid;
+      gap: 4px;
+      color: var(--g-muted);
+      font-size: 12px;
+    }
+    .field > span {
+      font-weight: 500;
+    }
+    .panel-note {
+      font-size: 12px;
+      color: var(--g-muted);
+      background: var(--g-surface-2);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+    .rel-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--g-border);
+    }
+    .rel-row:last-child {
+      border-bottom: 0;
+    }
+    .rel-row .rel-name {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 13px;
+    }
+    .rel-row .rel-name span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rel-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .rel-controls select,
+    .rel-controls input {
+      height: 30px;
+      padding: 0 8px;
+      font-size: 12.5px;
+    }
+    .rel-controls input[type="number"] {
+      width: 64px;
+    }
+    .time-row {
+      display: grid;
+      grid-template-columns: 92px 1fr 64px 28px;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--g-border);
+      font-size: 12.5px;
+    }
+    .time-row:last-child {
+      border-bottom: 0;
+    }
+    .time-total {
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--g-muted);
+      background: var(--g-surface-2);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .time-total b {
+      color: var(--g-text);
+    }
+    /* ---------- пустые состояния ---------- */
+    .empty {
+      display: grid;
+      place-items: center;
+      gap: 8px;
+      padding: 54px 20px;
+      text-align: center;
+      color: var(--g-muted);
+    }
+    .empty .ico {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--g-surface-2);
+      display: grid;
+      place-items: center;
+      color: var(--g-faint);
+      margin-bottom: 2px;
+    }
+    .empty strong {
+      color: var(--g-text);
+      font-size: 15px;
+    }
+    .empty p {
+      margin: 0;
+      max-width: 420px;
+      font-size: 13px;
+    }
+    .empty .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    /* ---------- тосты ---------- */
+    #toasts {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 120;
+      display: grid;
+      gap: 8px;
+      max-width: min(420px, 92vw);
+    }
+    .toast {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 11px;
+      background: #1b2330;
+      color: #fff;
+      box-shadow: var(--g-sh2);
+      font-size: 13px;
+      animation: toast-in 0.18s ease-out;
+    }
+    .toast.ok {
+      background: #0d3d31;
+    }
+    .toast.err {
+      background: #4a1512;
+    }
+    .toast .act {
+      margin-left: auto;
+      border: 0;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border-radius: 7px;
+      padding: 4px 9px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .toast .act:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+    @keyframes toast-in {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+    }
+    /* ---------- прочее ---------- */
+    .sep {
+      height: 20px;
+      border-right: 1px solid var(--g-border);
+      margin: 0 2px;
+    }
+    .flex {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .space {
+      flex: 1;
+    }
+    .task-link svg {
+      display: none;
+    }
+    td input {
+      max-width: 100%;
+    }
+    /* ---------- адаптив ---------- */
+    @media (max-width: 1100px) {
+      #app {
+        grid-template-columns: 64px minmax(0, 1fr);
+      }
+      #app .sidebar .label,
+      #app .sidebar .brand span {
+        display: none;
+      }
+      #app .nav-item {
+        justify-content: center;
+        padding: 0;
+      }
+      #app .brand {
+        justify-content: center;
+        padding: 4px 0 16px;
+      }
+    }
+    @media (max-width: 760px) {
+      #app {
+        display: block;
+        height: auto;
+        min-height: 100dvh;
+        padding-bottom: 58px;
+      }
+      main {
+        height: auto;
+        min-height: calc(100dvh - 58px);
+      }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto;
+        width: 100%;
+        height: 56px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-around;
+        border-right: 0;
+        border-top: 1px solid var(--g-border);
+        padding: 3px 4px;
+        z-index: 70;
+        background: #fff;
+      }
+      .sidebar .brand,
+      .sidebar .space,
+      .sidebar .sidebar-foot,
+      .sidebar .search {
+        display: none;
+      }
+      .sidebar .nav-item {
+        flex-direction: column;
+        gap: 1px;
+        height: 48px;
+        width: 20%;
+        font-size: 10px;
+        justify-content: center;
+        padding: 0;
+      }
+      .sidebar .nav-item .label {
+        display: block !important;
+        font-size: 10px;
+      }
+      .topbar {
+        min-height: 0;
+        padding: 8px 10px;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .topbar .project-select {
+        max-width: 62vw;
+        font-size: 14px;
+      }
+      .search {
+        max-width: none;
+        order: 5;
+        flex-basis: 100%;
+      }
+      .topbar .savechip span {
+        display: none;
+      }
+      .toolbar {
+        padding: 6px 10px;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+      }
+      .toolbar .counters {
+        display: none;
+      }
+      .chips {
+        padding: 6px 10px;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+      }
+      #view {
+        overflow-x: auto;
+        overflow-y: visible;
+      }
+      .left {
+        grid-template-columns: 34px 1fr 54px;
+      }
+      .left > div:nth-child(3),
+      .left > div:nth-child(4),
+      .left > div:nth-child(5),
+      .left > div:nth-child(6) {
+        display: none;
+      }
+      .board {
+        overflow-x: auto;
+        align-items: stretch;
+      }
+      .col {
+        min-width: 82vw;
+      }
+      .calendar-grid {
+        grid-template-columns: repeat(7, minmax(96px, 1fr));
+      }
+      .drawer {
+        width: 100%;
+      }
+      .grid2 {
+        grid-template-columns: 1fr;
+      }
+      dialog {
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+      }
+      dialog form {
+        grid-template-columns: 1fr;
+        padding: 16px;
+      }
+      .section {
+        padding: 14px;
+      }
+      .dd-menu {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        top: auto;
+        bottom: 66px;
+        max-width: none;
+        min-width: 0;
+      }
+      #toasts {
+        left: 10px;
+        right: 10px;
+        bottom: 66px;
+        max-width: none;
+      }
+    }
+    /* ---------- дополнения v2: панель, меню, колонки ---------- */
+    .grow {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .btn-soft {
+      background: var(--g-accent-soft);
+      border-color: var(--g-accent-line);
+      color: var(--g-accent);
+    }
+    .btn-soft:hover {
+      background: #dfe9ff;
+      border-color: var(--g-accent-line);
+      color: var(--g-accent-2);
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 25px;
+      padding: 0 9px;
+      border-radius: 13px;
+      border: 1px solid var(--g-accent-line);
+      background: var(--g-accent-soft);
+      color: var(--g-accent);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip:hover {
+      background: #dfe9ff;
+    }
+    .chip span {
+      opacity: 0.65;
+      font-size: 11px;
+    }
+    .dd-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--g-text);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .dd-check input {
+      width: auto;
+      margin: 0;
+    }
+    .dd-menu select {
+      width: 100%;
+    }
+    .dd-actions {
+      display: flex;
+      gap: 6px;
+      padding-top: 4px;
+    }
+    .dd-actions .btn {
+      flex: 1;
+      justify-content: center;
+    }
+    .dd-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dd-link {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: none;
+      color: var(--g-text);
+      font: inherit;
+      font-size: 12.5px;
+      text-align: left;
+      padding: 5px 6px;
+      border-radius: 7px;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dd-link:hover {
+      background: var(--g-surface-2);
+    }
+    .dd-x {
+      border: 0;
+      background: none;
+      color: var(--g-faint);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 4px;
+      border-radius: 6px;
+    }
+    .dd-x:hover {
+      background: var(--g-err-soft);
+      color: var(--g-err);
+    }
+    .dd-sep {
+      height: 1px;
+      background: var(--g-border);
+      margin: 4px 0;
+    }
+    .pfield {
+      display: grid;
+      gap: 4px;
+      color: var(--g-muted);
+      font-size: 12px;
+      min-width: 0;
+    }
+    .pfield > span {
+      font-weight: 500;
+    }
+    .pfield input,
+    .pfield select,
+    .pfield textarea {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .pfield textarea {
+      resize: vertical;
+    }
+    .pfield-wide {
+      grid-column: 1 / -1;
+    }
+    .drawer-body h3 {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+    }
+    .link-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--g-border);
+    }
+    .link-row:last-child {
+      border-bottom: 0;
+    }
+    .link-row .dd-check {
+      flex: 1 1 170px;
+      min-width: 0;
+    }
+    .link-row select,
+    .link-row input {
+      height: 30px;
+      padding: 0 8px;
+      font-size: 12.5px;
+    }
+    .link-row input[type="number"] {
+      width: 66px;
+    }
+    .log-list {
+      display: grid;
+    }
+    .log-row {
+      display: grid;
+      grid-template-columns: 82px 1fr 62px 1fr 28px;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--g-border);
+      font-size: 12.5px;
+    }
+    .log-row:last-child {
+      border-bottom: 0;
+    }
+    .metrics.mini {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin-bottom: 4px;
+    }
+    .metrics.mini .metric {
+      padding: 10px 12px;
+    }
+    .metrics.mini .metric strong {
+      font-size: 17px;
+    }
+    .col-list {
+      display: grid;
+      gap: 2px;
+      max-height: 52vh;
+      overflow: auto;
+    }
+    .col-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 0;
+      border-bottom: 1px solid var(--g-border);
+    }
+    .col-row:last-child {
+      border-bottom: 0;
+    }
+    .welcome p {
+      margin: 0 0 10px;
+    }
+    .welcome ul {
+      margin: 0 0 14px;
+      padding-left: 18px;
+      color: var(--g-muted);
+    }
+    @media print {
+      .sidebar,
+      .topbar,
+      .toolbar,
+      .chips,
+      #panel,
+      #toasts {
+        display: none !important;
+      }
+      #app {
+        display: block;
+        height: auto;
+      }
+      main {
+        height: auto;
+      }
+      #view {
+        overflow: visible;
+      }
+      .left,
+      .head {
+        position: relative;
+      }
+    }
+  </style>
   <div id="app"></div>
+  <div id="panel"></div>
+  <div id="toasts"></div>
   <dialog id="dlg"></dialog>
   <input hidden type="file" id="file" accept=".json" />
   <script>
@@ -613,13 +2157,22 @@
         String(s ?? "")
           .replaceAll("&", "&amp;")
           .replaceAll("<", "&lt;")
-          .replaceAll('"', "&quot;"),
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;"),
       day = 86400000,
-      now = new Date(),
-      today = Math.floor((+now - now.getTimezoneOffset() * 60000) / day),
+      dayNumber = (value) =>
+        Math.floor((+value - value.getTimezoneOffset() * 60000) / day),
       iso = (d) => new Date(d * day).toISOString().slice(0, 10),
       short = (d) => iso(d).slice(5).split("-").reverse().join("."),
-      uid = () => Math.random().toString(36).slice(2),
+      uid = () => Math.random().toString(36).slice(2, 10),
+      now = new Date();
+    let today = dayNumber(now);
+    function refreshToday() {
+      const next = dayNumber(new Date());
+      if (next !== today) today = next;
+    }
+    const
       colors = [
         "#3678ed",
         "#13a88b",
@@ -629,15 +2182,12 @@
         "#3399bb",
       ],
       states = ["Запланировано", "В работе", "Готово"],
-      tabs = [
-        "Диаграмма Ганта",
-        "Доска",
-        "Загрузка",
-        "Список",
-        "Календарь",
-        "Люди",
-        "Дашборд",
-        "Учёт времени",
+      navs = [
+        { key: "chart", title: "Диаграмма", icon: "chart" },
+        { key: "board", title: "Доска", icon: "board" },
+        { key: "calendar", title: "Календарь", icon: "cal" },
+        { key: "team", title: "Команда", icon: "team" },
+        { key: "reports", title: "Отчёты", icon: "report" },
       ];
     const paths = {
       chart: "M4 3v18h17M8 6h7M11 11h10M7 16h6",
@@ -655,6 +2205,7 @@
       cal: "M3 5h18v16H3zM7 3v4M17 3v4M3 10h18",
       dots: "M5 12h.2M12 12h.2M19 12h.2",
       help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17v.2",
+      report: "M4 19V5m0 14h16M8 14l3-4 3 2 4-6",
     };
     const icon = (k) =>
         k
@@ -665,7 +2216,7 @@
             '"/></svg>'
           : "",
       btn = (k, t, fn, c = "flat", title = t) =>
-        '<button type=button class="' +
+        '<button type=button class="btn ' +
         c +
         '" title="' +
         esc(title) +
@@ -675,63 +2226,116 @@
         fn +
         '">' +
         icon(k) +
-        t +
+        esc(t) +
         "</button>",
       opt = (v, t, a) =>
         '<option value="' +
         esc(v) +
         '" ' +
-        (v == a ? "selected" : "") +
+        (v === a || (a !== "" && a != null && String(v) === String(a))
+          ? "selected"
+          : "") +
         ">" +
         esc(t) +
         "</option>";
-    let demo = { name: "Запуск нового сайта", tasks: [] },
-      people = ["Анна Белова", "Илья Орлов", "Мария Ким", "Денис Волков"],
-      parent = "";
-    function seed(name, s, n, p, c, a, dep) {
-      let id = "t" + demo.tasks.length;
-      demo.tasks.push({
-        id,
-        name,
-        s: today + s,
-        n,
-        p,
-        c: c || 0,
-        a: people[a] || "",
-        dep: dep ? ["t" + dep] : [],
-        type: s == null ? "group" : n ? "task" : "mile",
-        parent: s == null ? "" : parent,
-        h: 6,
-        cost: 0,
-        note: "",
-      });
-      if (s == null) parent = id;
+    const people = ["Анна Белова", "Илья Орлов", "Мария Ким", "Денис Волков"];
+    function makeDemoProject() {
+      const project = { id: uid(), name: "Запуск нового сайта", tasks: [] };
+      let parent = "";
+      function seed(name, s, n, p, c, a, dep) {
+        const id = "t" + project.tasks.length;
+        project.tasks.push({
+          id,
+          name,
+          s: today + (s ?? 0),
+          n: s == null ? 1 : n ?? 0,
+          p: p ?? 0,
+          c: c || 0,
+          a: people[a] || "",
+          dep: dep ? ["t" + dep] : [],
+          type: s == null ? "group" : n ? "task" : "mile",
+          parent: s == null ? "" : parent,
+          h: 6,
+          cost: 0,
+          note: "",
+        });
+        if (s == null) parent = id;
+      }
+      seed("Аналитика и стратегия");
+      seed("Сбор требований", -7, 4, 100, 0, 0);
+      seed("Анализ конкурентов", -6, 5, 100, 1, 1);
+      seed("Структура сайта", -3, 4, 75, 2, 2, 1);
+      seed("Согласование ТЗ", 1, 0, 0, 3, 0, 3);
+      seed("Дизайн интерфейса");
+      seed("Прототипирование", -2, 6, 40, 0, 2);
+      seed("Концепция дизайна", 1, 5, 0, 2, 2);
+      seed("Дизайн страниц", 6, 6, 0, 1, 1, 7);
+      seed("Утверждение макетов", 12, 0, 0, 3, 0, 8);
+      seed("Разработка и запуск");
+      seed("Настройка окружения", 2, 4, 0, 3, 3);
+      seed("Вёрстка страниц", 6, 7, 0, 0, 3, 11);
+      seed("Тестирование", 13, 4, 0, 2, 1, 12);
+      seed("Публикация сайта", 17, 0, 0, 1, 0, 13);
+      return project;
     }
-    seed("Аналитика и стратегия");
-    seed("Сбор требований", -7, 4, 100, 0, 0);
-    seed("Анализ конкурентов", -6, 5, 100, 1, 1);
-    seed("Структура сайта", -3, 4, 75, 2, 2, 1);
-    seed("Согласование ТЗ", 1, 0, 0, 3, 0, 3);
-    seed("Дизайн интерфейса");
-    seed("Прототипирование", -2, 6, 40, 0, 2);
-    seed("Концепция дизайна", 1, 5, 0, 2, 2);
-    seed("Дизайн страниц", 6, 6, 0, 1, 1, 7);
-    seed("Утверждение макетов", 12, 0, 0, 3, 0, 8);
-    seed("Разработка и запуск");
-    seed("Настройка окружения", 2, 4, 0, 3, 3);
-    seed("Вёрстка страниц", 6, 7, 0, 0, 3, 11);
-    seed("Тестирование", 13, 4, 0, 2, 1, 12);
-    seed("Публикация сайта", 17, 0, 0, 1, 0, 13);
     const key = "gantpro.v1",
+      configKey = "gant.supabase",
+      uiKey = "gant.ui.v1",
       copy = structuredClone;
+    const defaultPrefs = {
+      welcomeDone: false,
+      nav: "chart",
+      chartMode: "gantt",
+      teamTab: "people",
+      scale: 32,
+      chartView: { today: true, weekends: true, completed: true },
+      sidebarCollapsed: false,
+      density: "comfortable",
+    };
+    function loadPrefs() {
+      const base = copy(defaultPrefs);
+      try {
+        const raw = JSON.parse(localStorage.getItem(uiKey) || "null");
+        if (raw && typeof raw === "object") {
+          Object.assign(base, raw);
+          base.chartView = Object.assign(
+            { ...defaultPrefs.chartView },
+            raw.chartView || {},
+          );
+          if (!navs.some((n) => n.key === base.nav)) base.nav = "chart";
+          if (!["gantt", "list"].includes(base.chartMode))
+            base.chartMode = "gantt";
+          if (!["people", "workload", "time"].includes(base.teamTab))
+            base.teamTab = "people";
+          if (![44, 32, 12, 4].includes(base.scale)) base.scale = 32;
+        }
+      } catch {}
+      return base;
+    }
+    function savePrefs() {
+      try {
+        localStorage.setItem(uiKey, JSON.stringify(prefs));
+      } catch {}
+    }
+    let prefs = loadPrefs();
+    let ui = {
+      nav: prefs.nav,
+      chartMode: prefs.chartMode,
+      teamTab: prefs.teamTab,
+      drawer: null,
+      focusSearch: false,
+      coarse:
+        typeof matchMedia === "function" &&
+        matchMedia("(pointer: coarse)").matches,
+    };
+    if (!localStorage.getItem(uiKey) && innerWidth < 700) ui.chartMode = "list";
     let db = {
         i: 0,
-        projects: [demo],
+        projects: [{ id: uid(), name: "Новый проект", tasks: [] }],
       },
       undo = [],
       redo = [],
-      tab = 0,
-      D = 32,
+      D = prefs.scale,
       q = "",
       who = "",
       status = "",
@@ -746,6 +2350,7 @@
       find = (id) => T.find((x) => x.id === id),
       taskEnds = new Map(),
       end = (x) => taskEnds.get(x.id) ?? x.s + Math.max(1, x.n) - 1;
+    let hadLocalData = false;
     const relationLabels = {
       FS: "Окончание → начало",
       SS: "Начало → начало",
@@ -788,6 +2393,7 @@
       return count;
     }
     function calc() {
+      refreshToday();
       P = db.projects[db.i];
       T = P.tasks;
       leaves = T.filter((task) => task.type !== "group");
@@ -897,6 +2503,7 @@
                 throw Error(
                   "Для расширенных связей нужен режим автопланирования",
                 );
+              leaves.forEach((task) => delete task.requested);
               delete P.calendar;
               return;
             }
@@ -915,7 +2522,9 @@
                 return date;
               });
             if (!days.length) throw Error("Выберите хотя бы один рабочий день");
-            leaves.forEach((task) => (task.requested ??= task.s));
+            const enabling = !P.calendar;
+            if (enabling)
+              leaves.forEach((task) => (task.requested = task.s));
             P.calendar = { days, exceptions: [...new Set(exceptions)] };
           }),
       );
@@ -1020,138 +2629,543 @@
             "</span>"
         : "—";
     }
+    function isFiltering() {
+      return !!(q || who || status !== "" || priorityFilter || lateOnly);
+    }
+    function closeMenus() {
+      document
+        .querySelectorAll("details.dd[open]")
+        .forEach((d) => d.removeAttribute("open"));
+    }
+    function setNav(key) {
+      ui.nav = key;
+      prefs.nav = key;
+      savePrefs();
+      closeMenus();
+      render(true);
+    }
+    function setChartMode(mode) {
+      ui.chartMode = mode;
+      prefs.chartMode = mode;
+      savePrefs();
+      render(true);
+    }
+    function setTeamTab(key) {
+      ui.teamTab = key;
+      prefs.teamTab = key;
+      savePrefs();
+      render(true);
+    }
+    function setScale(value) {
+      D = +value || 32;
+      prefs.scale = D;
+      savePrefs();
+      render(true);
+    }
+    function setSearch(value) {
+      q = value;
+      ui.focusSearch = true;
+      render();
+    }
+    function toggleSidebar() {
+      prefs.sidebarCollapsed = !prefs.sidebarCollapsed;
+      savePrefs();
+      render(true);
+    }
+    function toggleChart(key) {
+      chartView[key] = !chartView[key];
+      prefs.chartView = { ...chartView };
+      savePrefs();
+      closeMenus();
+      render(true);
+    }
+    function toggleBase() {
+      base = !base;
+      closeMenus();
+      render(true);
+    }
+    function toggleCritical() {
+      critical = !critical;
+      closeMenus();
+      render(true);
+    }
+    function clearAllFilters() {
+      q = "";
+      who = "";
+      status = "";
+      priorityFilter = "";
+      lateOnly = false;
+      closeMenus();
+      render(true);
+    }
+    function clearFilterKey(key) {
+      if (key === "q") q = "";
+      else if (key === "who") who = "";
+      else if (key === "status") status = "";
+      else if (key === "priority") priorityFilter = "";
+      else if (key === "late") lateOnly = false;
+      render(true);
+    }
+    function applyFilters(el) {
+      const menu = el.closest(".dd-menu");
+      if (!menu) return;
+      who = menu.querySelector('[name="fWho"]').value;
+      status = menu.querySelector('[name="fStatus"]').value;
+      priorityFilter = menu.querySelector('[name="fPriority"]').value;
+      lateOnly = menu.querySelector('[name="fLate"]').checked;
+      closeMenus();
+      render(true);
+    }
+    function captureView() {
+      return {
+        nav: ui.nav,
+        chartMode: ui.chartMode,
+        teamTab: ui.teamTab,
+        q,
+        who,
+        status,
+        priorityFilter: String(priorityFilter ?? ""),
+        lateOnly,
+        scale: D,
+        chart: { ...chartView },
+      };
+    }
+    function saveViewModal() {
+      modal(
+        "Новое представление",
+        '<p class="wide" style="margin:0;color:var(--g-muted);font-size:13.5px">Сохранятся текущий раздел, фильтры, масштаб и настройки диаграммы.</p>' +
+          field("Название", "title", "", "text", "required", "wide"),
+        (f) => {
+          const name = f.title.trim();
+          if (!name) throw Error("Укажите название представления");
+          change(() => {
+            P.views = Array.isArray(P.views) ? P.views : [];
+            P.views.unshift({ id: uid(), name, state: captureView() });
+            if (P.views.length > 20) P.views.length = 20;
+          });
+        },
+        "",
+        "Сохранить",
+      );
+    }
+    function applyView(id) {
+      const view = (P.views || []).find((v) => v.id === id);
+      if (!view) return;
+      const state = view.state || {};
+      if (navs.some((n) => n.key === state.nav)) ui.nav = state.nav;
+      if (["gantt", "list"].includes(state.chartMode))
+        ui.chartMode = state.chartMode;
+      if (["people", "workload", "time"].includes(state.teamTab))
+        ui.teamTab = state.teamTab;
+      q = String(state.q || "");
+      who = String(state.who || "");
+      status = String(state.status ?? "");
+      priorityFilter = String(state.priorityFilter ?? "");
+      lateOnly = !!state.lateOnly;
+      D = [44, 32, 12, 4].includes(state.scale) ? state.scale : D;
+      if (state.chart && typeof state.chart === "object")
+        Object.assign(chartView, state.chart);
+      prefs.nav = ui.nav;
+      prefs.chartMode = ui.chartMode;
+      prefs.teamTab = ui.teamTab;
+      prefs.scale = D;
+      prefs.chartView = { ...chartView };
+      savePrefs();
+      closeMenus();
+      render(true);
+    }
+    function removeView(id) {
+      if (!P) return;
+      change(() => {
+        P.views = (P.views || []).filter((v) => v.id !== id);
+      });
+    }
+    function updateChip() {
+      const chip = document.querySelector(".savechip");
+      if (chip) chip.outerHTML = saveChipHTML();
+    }
+    function saveChipClick() {
+      if (session) account();
+      else if (localStorageReadOnly || localLoadWarning) exportsMenu();
+      else cloud();
+    }
+    function saveChipHTML() {
+      let cls = "",
+        text = label();
+      if (session) {
+        if (conflict) {
+          cls = "err";
+          text = "Конфликт · сравнить";
+        } else if (saving || dirty) {
+          cls = "warn";
+          text = "Сохранение…";
+        } else {
+          cls = "ok";
+          text = syncText || "Supabase · Сохранено";
+        }
+      } else if (localLoadWarning || localStorageReadOnly) {
+        cls = "err";
+        text = localStorageReadOnly ? "Только чтение" : "Данные не загружены";
+      }
+      return (
+        '<button type="button" class="savechip ' +
+        cls +
+        '" onclick="saveChipClick()" title="' +
+        esc(text) +
+        '"><i></i><span id="sync">' +
+        esc(text) +
+        "</span></button>"
+      );
+    }
+    function sidebarHTML() {
+      return (
+        '<aside class="sidebar"><div class="brand"><div class="brand-mark"><i></i><i></i><i></i></div><span>GantPro</span></div><nav class="side-nav">' +
+        navs
+          .map(
+            (n) =>
+              '<button type="button" class="nav-item' +
+              (ui.nav === n.key ? " on" : "") +
+              '" title="' +
+              esc(n.title) +
+              '" onclick="setNav(\'' +
+              n.key +
+              "')>" +
+              icon(n.icon) +
+              '<span class="label">' +
+              esc(n.title) +
+              "</span></button>",
+          )
+          .join("") +
+        '</nav><div class="sidebar-foot">' +
+        '<button type="button" class="nav-item" title="Настройки интерфейса" onclick="openUiSettings()">' +
+        icon("dots") +
+        '<span class="label">Настройки</span></button>' +
+        '<button type="button" class="nav-item" title="Справка" onclick="help()">' +
+        icon("help") +
+        '<span class="label">Справка</span></button>' +
+        '<button type="button" class="nav-item" title="Свернуть меню" onclick="toggleSidebar()">' +
+        icon("list") +
+        '<span class="label">Свернуть</span></button>' +
+        "</div></aside>"
+      );
+    }
+    function topbarHTML() {
+      return (
+        '<div class="topbar">' +
+        '<select class="project-select" aria-label="Проект" onchange="switchProject(this.value)">' +
+        db.projects.map((p, i) => opt(i, p.name, db.i)).join("") +
+        opt(-1, "＋ Новый проект") +
+        "</select>" +
+        btn("dots", "", "projects()", "btn-ghost btn-icon", "Управление проектами") +
+        '<label class="search">' +
+        icon("search") +
+        '<input id="search" type="search" placeholder="Поиск по задачам…" value="' +
+        esc(q) +
+        "\" oninput=\"setSearch(this.value)\" onkeydown=\"if(event.key==='Escape'){this.value='';setSearch('');this.blur()}\" aria-label=\"Поиск\">" +
+        "</label>" +
+        '<div class="grow"></div>' +
+        saveChipHTML() +
+        btn("plus", "Добавить задачу", "newTask()", "btn-primary") +
+        '<details class="dd"><summary class="btn btn-ghost btn-icon" title="Ещё" aria-label="Ещё">' +
+        icon("dots") +
+        '</summary><div class="dd-menu">' +
+        btn("folder", "Управление проектами", "closeMenus();projects()") +
+        btn("", "Облако и синхронизация", "closeMenus();cloud()") +
+        btn("out", "Экспорт и импорт", "closeMenus();exportsMenu()") +
+        btn("", "Массовое изменение", "closeMenus();bulkEdit()") +
+        btn("", "Загрузить пример проекта", "closeMenus();loadExample()") +
+        btn("dots", "Настройки интерфейса", "closeMenus();openUiSettings()") +
+        "</div></details></div>"
+      );
+    }
+    function filtersMenuHTML() {
+      const count = [who, status !== "" ? 1 : "", priorityFilter, lateOnly].filter(
+        Boolean,
+      ).length;
+      return (
+        '<details class="dd"><summary class="btn ' +
+        (count ? "btn-soft" : "btn-ghost") +
+        '" title="Фильтры">' +
+        icon("filter") +
+        "<span>Фильтры</span>" +
+        (count ? '<span class="badge">' + count + "</span>" : "") +
+        '</summary><div class="dd-menu">' +
+        '<div class="dd-title">Исполнитель</div><select name="fWho">' +
+        opt("", "Все", who) +
+        [...new Set(leaves.map((x) => x.a).filter(Boolean))]
+          .map((a) => opt(a, a, who))
+          .join("") +
+        "</select>" +
+        '<div class="dd-title">Статус</div><select name="fStatus">' +
+        opt("", "Любой", status) +
+        states.map((s, i) => opt(i, s, status)).join("") +
+        "</select>" +
+        '<div class="dd-title">Приоритет</div><select name="fPriority">' +
+        opt("", "Любой", priorityFilter) +
+        priorities.map((p, i) => opt(i, p, priorityFilter)).join("") +
+        "</select>" +
+        '<label class="dd-check"><input type="checkbox" name="fLate" ' +
+        (lateOnly ? "checked" : "") +
+        "> Только просроченные</label>" +
+        '<div class="dd-actions"><button type="button" class="btn btn-primary" onclick="applyFilters(this)">Применить</button><button type="button" class="btn" onclick="clearAllFilters()">Сбросить</button></div>' +
+        "</div></details>"
+      );
+    }
+    function viewsListHTML() {
+      const list = (P && P.views) || [];
+      if (!list.length) return "";
+      return (
+        '<div class="dd-sep"></div><div class="dd-title">Представления</div>' +
+        list
+          .map(
+            (v) =>
+              '<div class="dd-row"><button type="button" class="dd-link" onclick="applyView(\'' +
+              v.id +
+              "')\">" +
+              esc(v.name) +
+              '</button><button type="button" class="dd-x" title="Удалить" onclick="removeView(\'' +
+              v.id +
+              "')\">✕</button></div>",
+          )
+          .join("")
+      );
+    }
+    function settingsMenuHTML() {
+      return (
+        '<details class="dd"><summary class="btn btn-ghost btn-icon" title="Настройки диаграммы" aria-label="Настройки диаграммы">' +
+        icon("dots") +
+        '</summary><div class="dd-menu">' +
+        btn("cal", "Рабочий календарь", "closeMenus();calendarSettings()") +
+        btn("", "Базовые планы", "closeMenus();baselineMenu()") +
+        '<div class="dd-sep"></div>' +
+        btn(
+          "",
+          (chartView.today ? "Скрыть" : "Показать") + " маркер «сегодня»",
+          "toggleChart('today')",
+        ) +
+        btn(
+          "",
+          (chartView.weekends ? "Скрыть" : "Показать") + " выходные",
+          "toggleChart('weekends')",
+        ) +
+        btn(
+          "",
+          (chartView.completed ? "Скрыть" : "Показать") + " выполненные",
+          "toggleChart('completed')",
+        ) +
+        '<div class="dd-sep"></div>' +
+        btn("", (base ? "Скрыть" : "Показать") + " базовые планы", "toggleBase()") +
+        btn(
+          "",
+          (critical ? "Скрыть" : "Показать") + " критический путь",
+          "toggleCritical()",
+        ) +
+        '<div class="dd-sep"></div>' +
+        btn("", "Сохранить представление…", "closeMenus();saveViewModal()") +
+        viewsListHTML() +
+        "</div></details>"
+      );
+    }
+    function chipsHTML() {
+      const chips = [];
+      if (q)
+        chips.push(
+          '<button type="button" class="chip" onclick="clearFilterKey(\'q\')">Поиск: «' +
+            esc(q) +
+            "» <span>✕</span></button>",
+        );
+      if (who)
+        chips.push(
+          '<button type="button" class="chip" onclick="clearFilterKey(\'who\')">' +
+            esc(who) +
+            " <span>✕</span></button>",
+        );
+      if (status !== "")
+        chips.push(
+          '<button type="button" class="chip" onclick="clearFilterKey(\'status\')">' +
+            esc(states[+status] || "") +
+            " <span>✕</span></button>",
+        );
+      if (priorityFilter !== "")
+        chips.push(
+          '<button type="button" class="chip" onclick="clearFilterKey(\'priority\')">' +
+            esc(priorities[+priorityFilter] || "") +
+            " <span>✕</span></button>",
+        );
+      if (lateOnly)
+        chips.push(
+          '<button type="button" class="chip" onclick="clearFilterKey(\'late\')">Просроченные <span>✕</span></button>',
+        );
+      return chips.length ? '<div class="chips">' + chips.join("") + "</div>" : "";
+    }
+    function toolbarHTML(filtered) {
+      const chart = ui.nav === "chart",
+        ganttMode = chart && ui.chartMode === "gantt",
+        done = filtered.filter((x) => state(x) === 2).length;
+      const undoBtn =
+        '<button type="button" class="btn btn-ghost btn-icon" title="Отменить" ' +
+        (undo.length ? "" : "disabled ") +
+        'onclick="back(undo,redo)">' +
+        icon("undo") +
+        "</button>";
+      const redoBtn =
+        '<button type="button" class="btn btn-ghost btn-icon" title="Повторить" ' +
+        (redo.length ? "" : "disabled ") +
+        'onclick="back(redo,undo)">' +
+        icon("redo") +
+        "</button>";
+      let mid = "";
+      if (chart)
+        mid +=
+          '<div class="seg"><button type="button" class="' +
+          (ganttMode ? "on" : "") +
+          "\" onclick=\"setChartMode('gantt')\">Гант</button><button type=\"button\" class=\"" +
+          (ganttMode ? "" : "on") +
+          "\" onclick=\"setChartMode('list')\">Список</button></div>";
+      mid += filtersMenuHTML();
+      if (ganttMode)
+        mid +=
+          '<select class="scale-select" aria-label="Масштаб" onchange="setScale(this.value)">' +
+          [
+            [44, "Крупно"],
+            [32, "Дни"],
+            [12, "Недели"],
+            [4, "Месяцы"],
+          ]
+            .map(([d, t]) => opt(d, t, D))
+            .join("") +
+          "</select>" +
+          btn("cal", "Сегодня", "toToday()", "btn-ghost") +
+          settingsMenuHTML();
+      if (ui.nav === "team")
+        mid +=
+          '<div class="seg">' +
+          [
+            ["people", "Люди"],
+            ["workload", "Загрузка"],
+            ["time", "Время"],
+          ]
+            .map(
+              ([k, t]) =>
+                '<button type="button" class="' +
+                (ui.teamTab === k ? "on" : "") +
+                "\" onclick=\"setTeamTab('" +
+                k +
+                "')\">" +
+                t +
+                "</button>",
+            )
+            .join("") +
+          "</div>";
+      return (
+        '<div class="toolbar">' +
+        undoBtn +
+        redoBtn +
+        mid +
+        '<div class="grow"></div>' +
+        '<span class="counters">' +
+        filtered.length +
+        " задач · " +
+        done +
+        " готово · " +
+        progress(filtered) +
+        "%</span>" +
+        "</div>"
+      );
+    }
     function render(reset = false) {
+      refreshToday();
       let v = $("#view"),
         sx = reset ? 0 : v?.scrollLeft || 0,
         sy = reset ? 0 : v?.scrollTop || 0;
       calc();
-      let active =
-          q ||
-          who ||
-          status ||
-          priorityFilter ||
-          lateOnly ||
-          (!tab && !chartView.completed),
-        filtered = leaves.filter(
-          (x) =>
-            (!who || who == x.a) &&
-            (!status || state(x) == status) &&
-            (!priorityFilter || (x.priority ?? 0) === Number(priorityFilter)) &&
-            (!lateOnly || overdue(x)) &&
-            (tab || chartView.completed || state(x) !== 2) &&
-            (x.name + " " + x.a + " " + x.note)
-              .toLowerCase()
-              .includes(q.toLowerCase()),
-        );
+      const ganttMode = ui.nav === "chart" && ui.chartMode === "gantt",
+        filtering = isFiltering();
+      let filtered = leaves.filter(
+        (x) =>
+          (!who || who == x.a) &&
+          (!status || state(x) == status) &&
+          (!priorityFilter || (x.priority ?? 0) === Number(priorityFilter)) &&
+          (!lateOnly || overdue(x)) &&
+          (!ganttMode || chartView.completed || state(x) !== 2) &&
+          (x.name + " " + x.a + " " + x.note)
+            .toLowerCase()
+            .includes(q.toLowerCase()),
+      );
       function visibleBranch(task) {
         if (task.type !== "group") return filtered.includes(task) ? [task] : [];
         const children = T.filter((item) => item.parent === task.id).flatMap(
           visibleBranch,
         );
-        return active && !children.length
+        return filtering && !children.length
           ? []
-          : [task, ...(fold.has(task.id) && !active ? [] : children)];
+          : [task, ...(fold.has(task.id) && !filtering ? [] : children)];
       }
       shown = T.filter((task) => !task.parent).flatMap(visibleBranch);
-      let icons = [
-          "chart",
-          "board",
-          "team",
-          "list",
-          "cal",
-          "team",
-          "chart",
-          "cal",
-        ],
-        go = (i) => "tab=" + i + ";render(true)";
+      $("#app").className =
+        (prefs.sidebarCollapsed ? "nav-collapsed" : "") +
+        (prefs.density === "compact" ? " dense" : "");
       $("#app").innerHTML =
-        '<aside><div class="logo"><i></i><i></i><i></i></div>' +
-        btn("folder", "", "projects()", "flat", "Проекты") +
-        icons
-          .map((k, i) =>
-            btn(k, "", go(i), "flat " + (tab == i ? "on" : ""), tabs[i]),
-          )
-          .join("") +
-        "<div class=space></div>" +
-        btn("help", "", "help()", "flat", "Справка") +
-        '</aside><main><header><span class="muted crumb">Проекты　 / </span><select aria-label="Проект" onchange="switchProject(this.value)">' +
-        db.projects.map((p, i) => opt(i, p.name, db.i)).join("") +
-        opt(-1, "＋ Новый проект") +
-        "</select>" +
-        btn("dots", "", "projects()", "flat", "Управление проектами") +
-        "<div class=space></div>" +
-        btn("folder", "Облако", "cloud()", "") +
-        btn("out", "Экспорт", "exportsMenu()", "") +
-        "</header><nav>" +
-        tabs
-          .map((t, i) => btn(icons[i], t, go(i), i == tab ? "on" : ""))
-          .join("") +
-        "</nav><div class=tools>" +
-        btn("plus", "Задача", "edit()", "primary") +
-        btn("undo", "", "back(undo,redo)", "flat", "Отменить").replace(
-          "<button",
-          "<button " + (!undo.length ? "disabled" : ""),
-        ) +
-        btn("redo", "", "back(redo,undo)", "flat", "Повторить").replace(
-          "<button",
-          "<button " + (!redo.length ? "disabled" : ""),
-        ) +
-        "<div class=sep></div>" +
-        btn(
-          "filter",
-          active ? "Фильтр •" : "Фильтр",
-          "filters()",
-          active ? "on" : "flat",
-        ) +
-        btn("search", "", "filters()", "flat", "Поиск") +
-        btn("", "Массовое изменение", "bulkEdit()") +
-        (active ? btn("", "Сбросить", "clearFilter();render()") : "") +
-        "<div class=space></div>" +
-        (!tab
-          ? btn("cal", "Сегодня", "toToday()", "") +
-            '<select aria-label="Масштаб" onchange="D=+this.value;render(true)">' +
-            [
-              [44, "Крупно"],
-              [32, "Дни"],
-              [12, "Недели"],
-              [4, "Месяцы"],
-            ]
-              .map(([d, t]) => opt(d, t, D))
-              .join("") +
-            "</select>" +
-            btn("dots", "", "settings()", "", "Настройки диаграммы")
-          : "") +
-        "</div><div id=view></div><footer>Задач: " +
-        filtered.length +
-        "<span>Выполнено: " +
-        filtered.filter((x) => state(x) === 2).length +
-        "</span><span>Прогресс: " +
-        progress(filtered) +
-        "%</span><div class=space></div><span id=sync>" +
-        esc(label()) +
-        "</span></footer></main>";
+        sidebarHTML() +
+        "<main>" +
+        topbarHTML() +
+        toolbarHTML(filtered) +
+        chipsHTML() +
+        '<div id="view"></div>' +
+        "</main>";
       v = $("#view");
-      v.innerHTML =
-        tab == 1
-          ? board(filtered)
-          : tab == 2
-            ? resources(filtered)
-            : tab == 3
-              ? list(filtered)
-              : tab === 4
-                ? calendar(filtered)
-                : tab === 5
-                  ? roster(filtered)
-                  : tab === 6
-                    ? dashboard(filtered)
-                    : tab === 7
-                      ? timesheet(filtered)
-                      : gantt();
+      if (
+        filtering &&
+        !filtered.length &&
+        ["chart", "board"].includes(ui.nav)
+      )
+        v.innerHTML = empty(
+          "Ничего не найдено",
+          "Измените условия поиска или сбросьте фильтры.",
+          '<button class="btn" onclick="clearAllFilters()">Сбросить фильтры</button>',
+        );
+      else
+        v.innerHTML =
+          ui.nav === "board"
+            ? board(filtered)
+            : ui.nav === "calendar"
+              ? calendar(filtered)
+              : ui.nav === "team"
+                ? ui.teamTab === "workload"
+                  ? resources(filtered)
+                  : ui.teamTab === "time"
+                    ? timesheet(filtered)
+                    : roster(filtered)
+                : ui.nav === "reports"
+                  ? dashboard(filtered)
+                  : ui.chartMode === "list"
+                    ? list(filtered)
+                    : gantt();
       v.classList.toggle("hide-weekends", !chartView.weekends);
       v.scrollLeft = sx;
       v.scrollTop = sy;
+      renderPanel();
+      if (ui.focusSearch) {
+        const input = $("#search");
+        if (input) {
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+        }
+        ui.focusSearch = false;
+      }
     }
     function gantt() {
+      if (!T.length)
+        return (
+          '<div style="padding:18px">' +
+          empty(
+            "В проекте пока нет задач",
+            "Добавьте первую задачу или импортируйте проект из JSON.",
+            btn("plus", "Добавить задачу", "newTask()", "btn-primary") +
+              btn("out", "Импорт JSON", "file.click()"),
+          ) +
+          "</div>"
+        );
       let first = Math.min(
           today,
           ...T.map((x) => Math.min(x.s, base && x.plan ? x.plan[0] : x.s)),
@@ -1238,7 +3252,7 @@
               c = danger.has(x) ? "#e64152" : colors[x.c],
               l = (x.s - origin) * D + (m ? D / 2 - 8 : 2),
               width = m ? 16 : Math.max(4, (end(x) - x.s + 1) * D - 4),
-              fn = "edit('" + x.id + "')";
+              fn = "openTask('" + x.id + "')";
             for (let y of x.dep.map(find)) {
               let j = shown.indexOf(y);
               if (j < 0) continue;
@@ -1372,7 +3386,7 @@
             '"/>'
           : "") +
         '</svg><div style="position:sticky;left:40px;width:210px;padding:5px">' +
-        btn("plus", "Добавить задачу", "edit()") +
+        btn("plus", "Добавить задачу", "newTask()") +
         "</div></div>"
       );
     }
@@ -1384,7 +3398,7 @@
       $("#view").scrollLeft = Math.max(0, (today - origin - 4) * D);
     }
     function drag(e, id) {
-      if (e.button) return;
+      if (e.button || ui.coarse) return;
       let el = e.currentTarget,
         x = find(id),
         resize = e.target.tagName == "I",
@@ -1408,10 +3422,10 @@
                   if (working(date)) count++;
                 x.n = Math.min(3650, Math.max(1, count));
               }
-            } else if (P.calendar) x.requested = x.s + delta;
+            } else if (P.calendar) x.requested = (x.requested ?? x.s) + delta;
             else x.s += delta;
           });
-        else edit(id);
+        else openTask(id);
       };
     }
     function board(a) {
@@ -1431,9 +3445,11 @@
                 .filter((x) => state(x) == i)
                 .map(
                   (x) =>
-                    "<div class=card draggable=true ondragstart=\"event.dataTransfer.setData('text/plain','" +
+                    '<div class="card" draggable="' +
+                    (ui.coarse ? "false" : "true") +
+                    "\" ondragstart=\"event.dataTransfer.setData('text/plain','" +
                     x.id +
-                    "')\" onclick=\"edit('" +
+                    "')\" onclick=\"openTask('" +
                     x.id +
                     '\')" style="border-top:3px solid ' +
                     colors[x.c] +
@@ -1451,7 +3467,10 @@
                     "%</div></div>",
                 )
                 .join("") +
-              btn("plus", "Задача", "edit(null," + i + ")") +
+              (a.some((x) => state(x) == i)
+                ? ""
+                : '<div class="col-empty">Перетащите задачи сюда</div>') +
+              btn("plus", "Задача", "newTask(" + i + ")") +
               "</div>",
           )
           .join("") +
@@ -1464,6 +3483,12 @@
       if (x && x.type != "group") change(() => (x.status = i));
     }
     function resources(a) {
+      if (!a.length)
+        return empty(
+          "Загрузки пока нет",
+          "Добавьте задачи с исполнителями и плановыми часами.",
+          btn("plus", "Добавить задачу", "newTask()", "btn-primary"),
+        );
       let start = a.length ? Math.min(...a.map((x) => x.s)) : today,
         n = Math.min(366, Math.max(14, Math.max(...a.map(end)) - start + 1)),
         days = Array.from({ length: n }, (_, i) => start + i);
@@ -1515,38 +3540,40 @@
         "</table>"
       );
     }
-    const columns = [
-        "Задача",
-        "Этап",
-        "Исполнитель",
-        "Начало",
-        "Конец",
-        "Дней",
-        "%",
-        "Часы",
-        "Фактические часы",
-        "Приоритет",
-        "Дедлайн",
-        "Затраты, ₽",
-        "Описание",
-        "Статус",
-      ],
-      values = (x) => [
-        x.name,
-        find(x.parent)?.name || "",
-        x.a,
-        iso(x.s),
-        iso(end(x)),
-        x.n,
-        x.p,
-        x.n * x.h,
-        hours(x),
-        priorities[x.priority ?? 0],
-        x.deadline == null ? "" : iso(x.deadline),
-        x.cost,
-        x.note,
-        states[state(x)],
-      ];
+    const columnDefs = [
+      ["name", "Задача", (x) => x.name],
+      ["stage", "Этап", (x) => find(x.parent)?.name || ""],
+      ["assignee", "Исполнитель", (x) => x.a],
+      ["start", "Начало", (x) => iso(x.s)],
+      ["end", "Конец", (x) => iso(end(x))],
+      ["days", "Дней", (x) => x.n],
+      ["progress", "%", (x) => x.p],
+      ["hours", "Часы", (x) => x.n * x.h],
+      ["fact", "Фактические часы", (x) => hours(x)],
+      ["priority", "Приоритет", (x) => priorities[x.priority ?? 0]],
+      ["deadline", "Дедлайн", (x) =>
+        x.deadline == null ? "" : iso(x.deadline)],
+      ["cost", "Затраты, ₽", (x) => x.cost],
+      ["note", "Описание", (x) => x.note],
+      ["status", "Статус", (x) => states[state(x)]],
+    ];
+    const values = (x) => columnDefs.map(([, , get]) => get(x));
+    function projectColumnKeys() {
+      const all = columnDefs.map(([key]) => key),
+        stored = P && Array.isArray(P.columns) ? P.columns : [],
+        keys = stored.filter((key) => all.includes(key));
+      return keys.length ? keys : all.slice();
+    }
+    function setProjectColumns(keys) {
+      if (!P) return;
+      P.columns = keys;
+      try {
+        persist();
+      } catch (error) {
+        toast(error.message, "err");
+      }
+      render();
+    }
     const priorities = ["Обычный", "Низкий", "Высокий", "Срочный"];
     const hours = (task) =>
       (task.logs || []).reduce((total, entry) => total + entry.hours, 0);
@@ -1584,11 +3611,14 @@
     const number = (value) =>
       new Intl.NumberFormat("ru", { maximumFractionDigits: 2 }).format(value);
     const taskButton = (task) =>
-      btn("", esc(task.name), "edit('" + task.id + "')", "task-link");
+      btn("", task.name, "openTask('" + task.id + "')", "task-link");
     let calendarDate = today;
     let priorityFilter = "",
       lateOnly = false;
-    const chartView = { today: true, weekends: true, completed: true };
+    const chartView = Object.assign(
+      { today: true, weekends: true, completed: true },
+      prefs.chartView || {},
+    );
     function calendar(tasks) {
       const current = new Date(calendarDate * day);
       const month = current.getUTCMonth();
@@ -1615,7 +3645,7 @@
           btn(
             "",
             String(d.getUTCDate()),
-            "edit(null,0," + date + ")",
+            "newTask(0," + date + ")",
             "flat date-label",
             "Добавить задачу на " + iso(date),
           ) +
@@ -1655,6 +3685,12 @@
       render(true);
     }
     function dashboard(tasks) {
+      if (!tasks.length)
+        return empty(
+          "Отчётов пока нет",
+          "Добавьте задачи — здесь появятся сводка, вехи и просрочки.",
+          btn("plus", "Добавить задачу", "newTask()", "btn-primary"),
+        );
       const completed = tasks.filter((task) => state(task) === 2).length;
       const metrics = [
         ["Готовность", progress(tasks) + "%"],
@@ -1725,6 +3761,11 @@
     }
     function roster(tasks) {
       const people = peopleIn(tasks);
+      if (!people.length)
+        return empty(
+          "Пока никого нет",
+          "Назначьте исполнителей задачам — они появятся здесь.",
+        );
       return (
         '<section class="section"><h2>Исполнители проекта</h2>' +
         simpleTable(
@@ -1747,10 +3788,16 @@
       const logs = tasks
         .flatMap((task) => (task.logs || []).map((entry) => ({ task, entry })))
         .sort((a, b) => b.entry.date - a.entry.date);
+      if (!tasks.length)
+        return empty(
+          "Учёт времени пуст",
+          "Добавьте задачи и записывайте фактически потраченные часы.",
+          btn("plus", "Добавить задачу", "newTask()", "btn-primary"),
+        );
       return (
         '<section class="section"><div class="flex"><h2>Учёт времени</h2><div class="space"></div>' +
         (tasks.length
-          ? btn("plus", "Записать время", "logTime()", "primary")
+          ? btn("plus", "Записать время", "logTime()", "btn-primary")
           : "") +
         "</div>" +
         simpleTable(
@@ -1814,63 +3861,73 @@
     }
 
     function list(a) {
+      const defs = projectColumnKeys().map((key) =>
+        columnDefs.find(([k]) => k === key),
+      );
+      if (!a.length)
+        return empty(
+          "Список пуст",
+          "Добавьте задачу или измените фильтры.",
+          btn("plus", "Добавить задачу", "newTask()", "btn-primary"),
+        );
+      const editable = {
+        name: ["name", "text"],
+        assignee: ["a", "text"],
+        start: ["s", "date"],
+        progress: ["p", "number"],
+      };
+      function cell(x, key, title, get) {
+        if (key === "name")
+          return (
+            '<td><button type="button" class="btn btn-ghost btn-icon" title="Карточка задачи" onclick="openTask(\'' +
+            x.id +
+            "')\">" +
+            icon("edit") +
+            '</button><span tabindex="0" data-label="Задача" ondblclick="inlineEdit(this,\'' +
+            x.id +
+            "','name','text')\" onkeydown=\"if(event.key==='Enter')inlineEdit(this,'" +
+            x.id +
+            "','name','text')\">" +
+            esc(get(x)) +
+            "</span></td>"
+          );
+        const field = editable[key];
+        if (!field) return "<td>" + esc(get(x)) + "</td>";
+        return (
+          '<td tabindex="0" data-label="' +
+          esc(title) +
+          '" ondblclick="inlineEdit(this,\'' +
+          x.id +
+          "','" +
+          field[0] +
+          "','" +
+          field[1] +
+          "')\" onkeydown=\"if(event.key==='Enter')inlineEdit(this,'" +
+          x.id +
+          "','" +
+          field[0] +
+          "','" +
+          field[1] +
+          "')\">" +
+          esc(get(x)) +
+          "</td>"
+        );
+      }
       return (
         "<table><tr>" +
-        columns.map((t) => "<th>" + t + "</th>").join("") +
+        defs.map(([, title]) => "<th>" + esc(title) + "</th>").join("") +
         "</tr>" +
         a
           .map(
             (x) =>
-              "<tr><td>" +
-              btn(
-                "edit",
-                "",
-                "edit('" + x.id + "')",
-                "flat",
-                "Карточка задачи",
-              ) +
-              '<span tabindex="0" data-label="Задача" ondblclick="inlineEdit(this,\'' +
-              x.id +
-              "','name','text')\" onkeydown=\"if(event.key==='Enter')inlineEdit(this,'" +
-              x.id +
-              "','name','text')\">" +
-              esc(x.name) +
-              "</span></td>" +
-              values(x)
-                .slice(1)
-                .map((v, i) => {
-                  const field = {
-                    1: ["a", "text"],
-                    2: ["s", "date"],
-                    5: ["p", "number"],
-                  }[i];
-                  return field
-                    ? '<td tabindex=0 data-label="' +
-                        columns[i + 1] +
-                        '" ondblclick="inlineEdit(this,\'' +
-                        x.id +
-                        "','" +
-                        field[0] +
-                        "','" +
-                        field[1] +
-                        "')\" onkeydown=\"if(event.key==='Enter')inlineEdit(this,'" +
-                        x.id +
-                        "','" +
-                        field[0] +
-                        "','" +
-                        field[1] +
-                        "')\">" +
-                        esc(v) +
-                        "</td>"
-                    : "<td>" + esc(v) + "</td>";
-                })
+              "<tr>" +
+              defs
+                .map(([key, title, get]) => cell(x, key, title, get))
                 .join("") +
               "</tr>",
           )
           .join("") +
-        "</table><p>　Итого: " +
-        a.reduce((s, x) => s + x.cost, 0).toLocaleString("ru") +
-        " ₽</p>"
+        "</table>"
       );
     }
     const field = (t, k, v = "", type = "text", attrs = "", cl = "") =>
@@ -1919,10 +3976,11 @@
         "</form>";
       $("form").onsubmit = (e) => {
         e.preventDefault();
+        if (!save) return;
         let data = new FormData(e.target);
         save(Object.fromEntries(data), data);
       };
-      dlg.showModal();
+      if (!dlg.open) dlg.showModal();
     }
     function edit(id, i = 0, date = today) {
       let x = find(id) || {
@@ -1991,9 +4049,11 @@
               field(
                 "Длительность, дней (веха — 0)",
                 "n",
-                x.n || 1,
+                x.type === "mile" ? 0 : x.n || 1,
                 "number",
-                "min=1 max=3650 required",
+                x.type === "mile"
+                  ? "min=0 max=0 required"
+                  : "min=1 max=3650 required",
               ) +
               select(
                 "Приоритет",
@@ -2108,9 +4168,10 @@
     function removeTask(id) {
       if (confirm("Удалить запись? Вложенные задачи останутся в проекте."))
         change(() => {
+          const removed = find(id);
           P.tasks = T.filter((y) => y.id != id);
           for (let y of P.tasks) {
-            if (y.parent == id) y.parent = find(id)?.parent || "";
+            if (y.parent == id) y.parent = removed?.parent || "";
             y.dep = y.dep.filter((d) => d != id);
             if (y.relations) delete y.relations[id];
           }
@@ -2178,11 +4239,12 @@
         return alert(error.message);
       }
       clearFilter();
-      if (!session && !localStorageReadOnly) {
+      if (!localStorageReadOnly) {
         try {
-          localStorage.setItem(key, JSON.stringify(db));
-        } catch {
-          report("Не удалось сохранить выбор проекта в браузере");
+          if (session) persist();
+          else localStorage.setItem(key, JSON.stringify(db));
+        } catch (error) {
+          report("Не удалось сохранить выбор проекта: " + error.message);
         }
       }
       dlg.close();
@@ -2195,7 +4257,13 @@
         (f) => {
           clearFilter();
           change(
-            () => (db.i = db.projects.push({ name: f.title, tasks: [] }) - 1),
+             () =>
+               (db.i =
+                 db.projects.push({
+                   id: uid(),
+                   name: f.title.trim(),
+                   tasks: [],
+                 }) - 1),
           );
         },
         "",
@@ -2219,7 +4287,11 @@
       change(
         () =>
           (db.i =
-            db.projects.push({ ...copy(P), name: P.name + " (копия)" }) - 1),
+            db.projects.push({
+              ...copy(P),
+              id: uid(),
+              name: P.name + " (копия)",
+            }) - 1),
       );
     }
     function deleteProject() {
@@ -2228,7 +4300,7 @@
         change(() => {
           db.projects.splice(db.i, 1);
           if (!db.projects.length)
-            db.projects.push({ name: "Новый проект", tasks: [] });
+            db.projects.push({ id: uid(), name: "Новый проект", tasks: [] });
           db.i = 0;
         });
       }
@@ -2337,7 +4409,14 @@
       cell.replaceChildren(input);
       const save = () => {
         if (!input.isConnected) return;
-        if (!input.value.trim() && key !== "a") return render();
+        if (!input.value.trim() && key !== "a") {
+          if (key === "name") toast("Название не может быть пустым", "err");
+          return render();
+        }
+        if (key === "s" && !Number.isFinite(Date.parse(input.value) / day)) {
+          toast("Некорректная дата", "err");
+          return render();
+        }
         change(() => {
           if (key === "s") {
             const date = Date.parse(input.value) / day;
@@ -2407,7 +4486,7 @@
       );
     }
     function versionData(project) {
-      const { history, baselines, ...data } = project;
+      const { history, baselines, views, columns, id, ...data } = project;
       return copy(data);
     }
     function remember(project, previous) {
@@ -2546,15 +4625,17 @@
       );
     }
     function downloadRecovery() {
-      const raw = localStorage.getItem(
-        key + (localStorageReadOnly ? "" : ".recovery"),
-      );
+      const raw =
+        recoveryRaw ||
+        localStorage.getItem(key + ".recovery") ||
+        localStorage.getItem(key);
       if (raw) downloadFile(raw, "gantpro-recovery.json", "application/json");
+      else alert("Данных для восстановления нет.");
     }
     function download(csv) {
       let data = csv
         ? "\ufeff" +
-          [columns, ...leaves.map(values)]
+          [columnDefs.map(([, title]) => title), ...leaves.map(values)]
             .map((row) =>
               row
                 .map(
@@ -2724,6 +4805,34 @@
         "Цикл вложенности этапов",
       );
       p.history?.forEach((version) => validateProject(version.data, true));
+      if (p.id != null && !/^[a-z0-9]+$/i.test(String(p.id)))
+        throw Error("Некорректный идентификатор проекта");
+      if (p.views != null) {
+        if (
+          !Array.isArray(p.views) ||
+          p.views.length > 50 ||
+          !p.views.every(
+            (view) =>
+              view &&
+              /^[a-z0-9]+$/i.test(String(view.id)) &&
+              typeof view.name === "string" &&
+              view.name.trim() &&
+              view.state &&
+              typeof view.state === "object",
+          )
+        )
+          throw Error("Некорректные представления");
+      }
+      if (
+        p.columns != null &&
+        (!Array.isArray(p.columns) ||
+          !p.columns.length ||
+          p.columns.some(
+            (key) => !columnDefs.some(([defined]) => defined === key),
+          ))
+      )
+        throw Error("Некорректный набор колонок");
+      if (!p.id) p.id = uid();
     }
     function checkTaskGraph(tasks, links, message) {
       const completed = new Set();
@@ -2759,9 +4868,15 @@
       )
         throw Error("Некорректные данные рабочего пространства");
       workspace.projects.forEach((project) => validateProject(project));
+      const seen = new Set();
+      for (const project of workspace.projects) {
+        if (seen.has(project.id)) project.id = uid();
+        seen.add(project.id);
+      }
     }
     function importProject(p) {
       validateProject(p);
+      if (db.projects.some((project) => project.id === p.id)) p.id = uid();
       clearFilter();
       change(() => (db.i = db.projects.push(p) - 1));
     }
@@ -2771,14 +4886,14 @@
       if (!dlg.open) dlg.innerHTML = "";
     });
     let localStorageReadOnly = false,
-      localLoadWarning = "";
-    const configKey = "gant.supabase",
-      defaults = {
-        url: "https://mhtvnnjkyeiuzoiuiymp.supabase.co",
-        pk: "sb_publishable_8HMWQ7yZnOwTh6rPjgHiNw_CVnDI57T",
-      };
+      localLoadWarning = "",
+      recoveryRaw = "";
+    const defaults = {
+      url: "https://mhtvnnjkyeiuzoiuiymp.supabase.co",
+      pk: "sb_publishable_8HMWQ7yZnOwTh6rPjgHiNw_CVnDI57T",
+    };
     let config =
-        defaults || JSON.parse(localStorage.getItem(configKey) || "null"),
+        JSON.parse(localStorage.getItem(configKey) || "null") || defaults,
       session = null,
       revision = null,
       localDB,
@@ -2792,8 +4907,7 @@
       session ? syncText : localLoadWarning || "Хранение в браузере";
     function report(text) {
       syncText = text;
-      let el = $("#sync");
-      if (el) el.textContent = label();
+      updateChip();
     }
     function cloud() {
       if (session) return account();
@@ -2840,7 +4954,7 @@
           ) +
           "<label class=wide>Действие<select name=mode><option value=login>Войти</option><option value=signup>Зарегистрироваться</option></select></label><small class=wide>Сеанс до перезагрузки страницы. Локальные проекты остаются отдельно.</small>" +
           btn("", "Копии GitHub", "legacy()", "") +
-          (defaults ? "" : btn("", "Другой сервер", "resetConfig()", "")),
+          btn("", "Сервер Supabase", "serverSettings()", ""),
         login,
         "",
         "Продолжить",
@@ -2848,8 +4962,40 @@
     }
     function resetConfig() {
       localStorage.removeItem(configKey);
-      config = null;
-      cloud();
+      config = defaults;
+      serverSettings();
+    }
+    function serverSettings() {
+      const draft = { ...(config || defaults) };
+      modal(
+        "Сервер Supabase",
+        "<div class=wide>Публичные параметры проекта Supabase. Ключ service_role вводить нельзя.</div>" +
+          field("Project URL", "url", draft.url, "url", "required", "wide") +
+          field(
+            "Publishable key",
+            "pk",
+            draft.pk,
+            "text",
+            "required autocomplete=off",
+            "wide",
+          ) +
+          '<div class="wide"><button type="button" class="btn" onclick="resetConfig()">Вернуть сервер по умолчанию</button></div>',
+        (f) => {
+          const url = f.url.trim().replace(/\/$/, ""),
+            pk = f.pk.trim();
+          if (
+            !/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url) ||
+            !/^sb_publishable_[\w-]+$/.test(pk)
+          )
+            return alert("Нужны URL проекта и публичный ключ sb_publishable_…");
+          config = { url, pk };
+          localStorage.setItem(configKey, JSON.stringify(config));
+          dlg.close();
+          cloud();
+        },
+        "",
+        "Сохранить",
+      );
     }
     async function api(path, method = "GET", body, token) {
       const headers = { apikey: config.pk, "Content-Type": "application/json" };
@@ -2958,11 +5104,13 @@
       }, delay);
     }
     function networkError(error) {
+      if (!error) return false;
+      if (error.name === "TimeoutError" || error.network === true) return true;
+      if (typeof error.status === "number")
+        return error.status === 0 || error.status === 429 || error.status >= 500;
       return (
-        error instanceof TypeError ||
-        error.name === "TimeoutError" ||
-        error.status >= 500 ||
-        error.status === 429
+        error instanceof TypeError &&
+        /fetch|network|load failed|timeout|сет/i.test(error.message || "")
       );
     }
     const writer = crypto.randomUUID();
@@ -3042,7 +5190,10 @@
         );
         if (session !== current) return;
         const remote = row?.workspace;
-        if (remote) validateWorkspace(remote);
+        if (remote) {
+          validateWorkspace(remote);
+          checkWorkspaceSchedule(remote);
+        }
         const summary = (workspace) =>
           "<ul>" +
           (workspace?.projects || [])
@@ -3074,6 +5225,7 @@
               db.projects.push(
                 ...draft.projects.map((project) => ({
                   ...copy(project),
+                  id: uid(),
                   name: project.name + " (черновик)",
                 })),
               );
@@ -3143,7 +5295,7 @@
           { workspace: db, version },
           session.access_token,
         );
-        if (rows[0]?.version !== version) {
+        if (!Array.isArray(rows) || rows[0]?.version !== version) {
           conflict = true;
           throw Error("Конфликт версий");
         }
@@ -3204,14 +5356,19 @@
           "<div class=wide>Скопировать из этого браузера в аккаунт</div>" +
           localDB.projects
             .map((p, i) =>
-              btn("plus", esc(p.name), "copyLocal(" + i + ")", "wide"),
+        btn("plus", p.name, "copyLocal(" + i + ")", "wide"),
             )
             .join("") +
           btn("", "Выйти", "logout()", "wide"),
       );
     }
     function copyLocal(i) {
-      change(() => (db.i = db.projects.push(copy(localDB.projects[i])) - 1));
+      change(
+        () =>
+          (db.i =
+            db.projects.push({ ...copy(localDB.projects[i]), id: uid() }) - 1),
+      );
+      account();
     }
     function logout() {
       if (saving) return alert("Идёт сохранение");
@@ -3431,22 +5588,678 @@
         calc();
       }
     }
+    function toast(message, kind = "info") {
+      const host = $("#toasts");
+      if (!host) return alert(message);
+      const el = document.createElement("div");
+      el.className = "toast " + kind;
+      el.textContent = message;
+      host.appendChild(el);
+      setTimeout(() => {
+        el.classList.add("hide");
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+    function empty(title, text, actions = "") {
+      return (
+        '<div class="empty"><div class="ico">' +
+        icon("list") +
+        "</div><strong>" +
+        esc(title) +
+        "</strong><p>" +
+        esc(text) +
+        "</p>" +
+        (actions ? '<div class="actions">' + actions + "</div>" : "") +
+        "</div>"
+      );
+    }
+    function openTask(id) {
+      closeMenus();
+      if (!find(id)) return;
+      ui.drawer = { id, section: "main" };
+      renderPanel();
+    }
+    function newTask(status = 0, date = null) {
+      closeMenus();
+      ui.drawer = {
+        id: null,
+        section: "main",
+        draft: {
+          name: "",
+          type: "task",
+          status: Math.min(2, Math.max(0, +status || 0)),
+          s: Number.isFinite(date) ? date : today,
+          n: 3,
+          p: 0,
+          priority: 0,
+          c: 0,
+          a: "",
+          h: 8,
+          cost: 0,
+          deadline: null,
+          parent: "",
+          note: "",
+        },
+      };
+      renderPanel();
+      const input = $("#panel input[name='name']");
+      if (input) input.focus();
+    }
+    function closePanel() {
+      ui.drawer = null;
+      renderPanel();
+    }
+    function panelTab(section) {
+      if (!ui.drawer) return;
+      ui.drawer.section = section;
+      renderPanel();
+    }
+    function panelDraft(key, value) {
+      const d = ui.drawer && ui.drawer.draft;
+      if (!d) return;
+      if (key === "n")
+        d.n = Math.max(0, Math.min(3650, Math.round(+value || 0)));
+      else if (["status", "priority", "c"].includes(key))
+        d[key] = Math.max(0, +value || 0);
+      else if (["p", "h", "cost"].includes(key))
+        d[key] = Math.max(0, +value || 0);
+      else if (key === "s") {
+        const date = Date.parse(value) / day;
+        if (Number.isFinite(date)) d.s = date;
+      } else if (key === "deadline")
+        d.deadline = value ? Date.parse(value) / day : null;
+      else d[key] = value;
+    }
+    function panelSet(key, value) {
+      const x = find(ui.drawer && ui.drawer.id);
+      if (!x) return;
+      if (key === "name" && !String(value).trim())
+        return toast("Название не может быть пустым", "err");
+      if (key === "s" && !Number.isFinite(Date.parse(value) / day))
+        return toast("Некорректная дата начала", "err");
+      change(() => applyTaskField(x, key, value));
+    }
+    function applyTaskField(x, key, value) {
+      if (key === "name") x.name = String(value).trim();
+      else if (key === "note") x.note = String(value);
+      else if (key === "a") assignTask(x, String(value || "").trim());
+      else if (key === "status")
+        x.status = Math.min(2, Math.max(0, +value || 0));
+      else if (key === "priority")
+        x.priority = Math.min(3, Math.max(0, +value || 0));
+      else if (key === "p")
+        x.p = Math.min(100, Math.max(0, Math.round(+value || 0)));
+      else if (key === "s") {
+        const date = Date.parse(value) / day;
+        if (P.calendar) x.requested = date;
+        else x.s = date;
+      } else if (key === "n") {
+        if (x.type !== "mile")
+          x.n = Math.min(3650, Math.max(1, Math.round(+value || 1)));
+      } else if (key === "deadline")
+        x.deadline = value ? Date.parse(value) / day : null;
+      else if (key === "h") x.h = Math.min(24, Math.max(0, +value || 0));
+      else if (key === "cost") x.cost = Math.max(0, +value || 0);
+      else if (key === "c")
+        x.c = Math.min(colors.length - 1, Math.max(0, +value || 0));
+      else if (key === "type") {
+        if (value === "mile") x.n = 0;
+        else if (x.type === "mile") x.n = 1;
+        x.type = value === "mile" ? "mile" : "task";
+      } else if (key === "parent") x.parent = String(value || "");
+    }
+    function saveDraft() {
+      const d = ui.drawer && ui.drawer.draft;
+      if (!d) return;
+      if (!String(d.name || "").trim())
+        return toast("Укажите название задачи", "err");
+      const task = {
+        id: uid(),
+        name: d.name.trim(),
+        s: Number.isFinite(d.s) ? d.s : today,
+        n:
+          d.type === "mile" || d.type === "group"
+            ? 0
+            : Math.max(1, Math.round(d.n || 1)),
+        p: Math.min(100, Math.max(0, Math.round(d.p || 0))),
+        c: Math.min(colors.length - 1, Math.max(0, d.c || 0)),
+        a: String(d.a || "").trim(),
+        dep: [],
+        type: ["mile", "group"].includes(d.type) ? d.type : "task",
+        parent: d.type === "group" ? "" : String(d.parent || ""),
+        h: Math.min(24, Math.max(0, +d.h || 0)),
+        cost: Math.max(0, +d.cost || 0),
+        note: String(d.note || ""),
+        status: Math.min(2, Math.max(0, +d.status || 0)),
+        priority: Math.min(3, Math.max(0, +d.priority || 0)),
+        deadline:
+          d.deadline != null && Number.isFinite(d.deadline)
+            ? d.deadline
+            : null,
+      };
+      if (task.type !== "task") task.deadline = null;
+      if (task.status === 2) task.p = 100;
+      if (P.calendar && task.type !== "group") task.requested = task.s;
+      change(() => {
+        T.push(task);
+      });
+      ui.drawer = { id: task.id, section: "main" };
+      renderPanel();
+    }
+    function panelField(labelText, name, value, attrs = "", wide = false) {
+      return (
+        '<label class="pfield' +
+        (wide ? " pfield-wide" : "") +
+        '"><span>' +
+        esc(labelText) +
+        '</span><input name="' +
+        name +
+        '" value="' +
+        esc(value ?? "") +
+        '" ' +
+        attrs +
+        "></label>"
+      );
+    }
+    function panelPicker(labelText, name, optionsHtml) {
+      return (
+        '<label class="pfield"><span>' +
+        esc(labelText) +
+        '</span><select name="' +
+        name +
+        '">' +
+        optionsHtml +
+        "</select></label>"
+      );
+    }
+    function renderPanel() {
+      const host = $("#panel");
+      if (!host) return;
+      if (!ui.drawer) {
+        host.className = "";
+        host.innerHTML = "";
+        return;
+      }
+      const draft = !ui.drawer.id,
+        x = draft ? ui.drawer.draft : find(ui.drawer.id);
+      if (!x) {
+        ui.drawer = null;
+        host.className = "";
+        host.innerHTML = "";
+        return;
+      }
+      const group = x.type === "group",
+        section = group ? "main" : ui.drawer.section || "main",
+        draftTitle = draft ? "Новая задача" : x.name || "Задача";
+      const tabs =
+        '<div class="drawer-tabs">' +
+        [
+          ["main", "Основное"],
+          ["links", "Связи"],
+          ["time", "Время"],
+        ]
+          .map(
+            ([key, title]) =>
+              '<button type="button" class="' +
+              (section === key ? "on" : "") +
+              '" ' +
+              (group && key !== "main" ? "disabled" : "") +
+              " onclick=\"panelTab('" +
+              key +
+              "')\">" +
+              title +
+              "</button>",
+          )
+          .join("") +
+        "</div>";
+      const body =
+        section === "main"
+          ? panelMain(x, draft)
+          : section === "links"
+            ? panelLinks(x)
+            : panelTime(x);
+      host.className = "open";
+      host.innerHTML =
+        '<div class="drawer-backdrop" onclick="closePanel()"></div><aside class="drawer" role="dialog" aria-label="Карточка задачи"><div class="drawer-head"><div><small>' +
+        (draft ? "Черновик" : esc(states[state(x)])) +
+        "</small><h2>" +
+        esc(draftTitle) +
+        '</h2></div><button type="button" class="btn btn-ghost btn-icon" title="Закрыть" onclick="closePanel()">✕</button></div>' +
+        tabs +
+        '<div class="drawer-body">' +
+        body +
+        "</div>" +
+        '<div class="drawer-foot">' +
+        (draft
+          ? '<div class="grow"></div><button type="button" class="btn" onclick="closePanel()">Отмена</button><button type="button" class="btn btn-primary" onclick="saveDraft()">Создать</button>'
+          : '<button type="button" class="btn btn-ghost btn-icon" title="Выше" onclick="moveTask(ui.drawer.id,-1)">↑</button><button type="button" class="btn btn-ghost btn-icon" title="Ниже" onclick="moveTask(ui.drawer.id,1)">↓</button><div class="grow"></div><button type="button" class="btn btn-danger" onclick="removeTask(ui.drawer.id)">Удалить</button><button type="button" class="btn" onclick="closePanel()">Готово</button>') +
+        "</div></aside>";
+    }
+    function panelMain(x, draft) {
+      const call = draft ? "panelDraft" : "panelSet",
+        attrs = (key, extra = "") =>
+          'onchange="' +
+          call +
+          "('" +
+          key +
+          "', this.value)\" " +
+          extra,
+        colorNames = [
+          "Синий",
+          "Зелёный",
+          "Фиолетовый",
+          "Оранжевый",
+          "Розовый",
+          "Бирюзовый",
+        ],
+        colorOptions = colors
+          .map((color, i) => opt(i, colorNames[i] || "Цвет " + (i + 1), x.c))
+          .join(""),
+        groupOptions = (exclude) =>
+          T.filter((task) => task.type === "group" && task.id !== exclude)
+            .map((task) => opt(task.id, task.name, x.parent))
+            .join("");
+      let html =
+        panelField(
+          "Название",
+          "name",
+          x.name,
+          attrs("name", 'placeholder="Что нужно сделать"') + 'maxlength="200"',
+          true,
+        );
+      if (x.type === "group")
+        return (
+          html +
+          (draft
+            ? ""
+            : panelPicker(
+                "Родительская группа",
+                "parent",
+                opt("", "—", x.parent) + groupOptions(x.id),
+              )) +
+          panelPicker("Цвет", "c", colorOptions) +
+          '<label class="pfield pfield-wide"><span>Описание</span><textarea name="note" rows="4" ' +
+          attrs("note") +
+          ">" +
+          esc(x.note || "") +
+          "</textarea></label>"
+        );
+      html +=
+        panelPicker(
+          "Тип",
+          "type",
+          opt("task", "Задача", x.type) + opt("mile", "Веха", x.type),
+        ) +
+        panelPicker(
+          "Статус",
+          "status",
+          states.map((s, i) => opt(i, s, state(x))).join(""),
+        ) +
+        panelPicker(
+          "Приоритет",
+          "priority",
+          priorities.map((p, i) => opt(i, p, x.priority ?? 0)).join(""),
+        ) +
+        panelField(
+          "Исполнитель",
+          "a",
+          x.a,
+          attrs("a", 'list="people-list" placeholder="Имя"'),
+        ) +
+        panelField(
+          "Начало",
+          "s",
+          iso(P.calendar ? (x.requested ?? x.s) : x.s),
+          attrs("s") + 'type="date"',
+        ) +
+        panelField(
+          "Длительность, дней",
+          "n",
+          x.type === "mile" ? 0 : x.n,
+          attrs("n") +
+            (x.type === "mile"
+              ? 'type="number" min="0" max="0"'
+              : 'type="number" min="1" max="3650"'),
+        ) +
+        panelField(
+          "Дедлайн",
+          "deadline",
+          x.deadline == null ? "" : iso(x.deadline),
+          attrs("deadline") + 'type="date"',
+        ) +
+        panelField(
+          "Прогресс, %",
+          "p",
+          x.p,
+          attrs("p") + 'type="number" min="0" max="100"',
+        ) +
+        panelField(
+          "Часов в день",
+          "h",
+          x.h,
+          attrs("h") + 'type="number" min="0" max="24" step="0.5"',
+        ) +
+        panelField(
+          "Затраты, ₽",
+          "cost",
+          x.cost,
+          attrs("cost") + 'type="number" min="0"',
+        ) +
+        panelPicker("Группа", "parent", opt("", "Без группы", x.parent) + groupOptions("")) +
+        panelPicker("Цвет", "c", colorOptions) +
+        '<label class="pfield pfield-wide"><span>Описание</span><textarea name="note" rows="4" ' +
+        attrs("note") +
+        ">" +
+        esc(x.note || "") +
+        "</textarea></label>" +
+        '<datalist id="people-list">' +
+        [...new Set([...people, ...leaves.map((task) => task.a)])]
+          .filter(Boolean)
+          .map((name) => '<option value="' + esc(name) + '"></option>')
+          .join("") +
+        "</datalist>";
+      return html;
+    }
+    function panelLink(id, linked) {
+      const x = find(ui.drawer && ui.drawer.id);
+      if (!x) return;
+      change(() => {
+        if (linked) {
+          if (!x.dep.includes(id)) x.dep.push(id);
+          x.relations = x.relations || {};
+          x.relations[id] = x.relations[id] || { type: "FS", lag: 0 };
+        } else {
+          x.dep = x.dep.filter((dep) => dep !== id);
+          if (x.relations) delete x.relations[id];
+        }
+      });
+    }
+    function panelRelation(id, field, value) {
+      const x = find(ui.drawer && ui.drawer.id);
+      if (!x) return;
+      change(() => {
+        x.relations = x.relations || {};
+        x.relations[id] = x.relations[id] || { type: "FS", lag: 0 };
+        if (field === "lag")
+          x.relations[id].lag = Math.max(
+            -365,
+            Math.min(365, Math.round(+value || 0)),
+          );
+        else if (["FS", "SS", "FF", "SF"].includes(value))
+          x.relations[id].type = value;
+      });
+    }
+    function panelLinks(x) {
+      const others = leaves.filter(
+        (task) => task.id !== x.id && task.type !== "group",
+      );
+      const linkedRows = others
+        .map((task) => {
+          const linked = x.dep.includes(task.id),
+            relation = (x.relations && x.relations[task.id]) || {
+              type: "FS",
+              lag: 0,
+            };
+          return (
+            '<div class="link-row"><label class="dd-check"><input type="checkbox" ' +
+            (linked ? "checked" : "") +
+            " onchange=\"panelLink('" +
+            task.id +
+            "', this.checked)\"> " +
+            esc(task.name) +
+            "</label>" +
+            (linked
+              ? '<select onchange="panelRelation(\'' +
+                task.id +
+                "','type', this.value)\">" +
+                ["FS", "SS", "FF", "SF"]
+                  .map((type) => opt(type, type, relation.type))
+                  .join("") +
+                '</select><input type="number" value="' +
+                (relation.lag || 0) +
+                '" title="Лаг, дней" onchange="panelRelation(\'' +
+                task.id +
+                "','lag', this.value)\">"
+              : "") +
+            "</div>"
+          );
+        })
+        .join("");
+      const successors = T.filter((task) => task.dep.includes(x.id))
+        .map((task) => btn("", task.name, "openTask('" + task.id + "')"))
+        .join("");
+      return (
+        '<h3>Предшественники</h3>' +
+        (P.calendar
+          ? '<p class="muted">Тип связи и лаг учитываются рабочим календарём.</p>'
+          : '<p class="muted">Задача начнётся после завершения выбранных задач.</p>') +
+        (linkedRows || '<p class="muted">Других задач пока нет.</p>') +
+        "<h3>Зависимые задачи</h3>" +
+        (successors || '<p class="muted">Нет задач, ждущих эту.</p>')
+      );
+    }
+    function panelTime(x) {
+      const logs = x.logs || [];
+      return (
+        '<div class="metrics mini"><div class="metric"><small>План</small><strong>' +
+        number(x.n * x.h) +
+        ' ч</strong></div><div class="metric"><small>Факт</small><strong>' +
+        number(hours(x)) +
+        ' ч</strong></div></div><h3>Записи времени</h3>' +
+        (logs.length
+          ? '<div class="log-list">' +
+            logs
+              .map(
+                (entry) =>
+                  '<div class="log-row"><span>' +
+                  esc(iso(entry.date)) +
+                  "</span><span>" +
+                  esc(entry.assignee ?? x.a ?? "—") +
+                  "</span><b>" +
+                  number(entry.hours) +
+                  " ч</b><span>" +
+                  esc(entry.note || "") +
+                  '</span><button type="button" class="btn btn-ghost btn-icon" title="Удалить" onclick="removeTime(\'' +
+                  x.id +
+                  "','" +
+                  entry.id +
+                  "')\">✕</button></div>",
+              )
+              .join("") +
+            "</div>"
+          : '<p class="muted">Записей пока нет.</p>') +
+        '<button type="button" class="btn" onclick="logTime(\'' +
+        x.id +
+        "')\">Записать время</button>"
+      );
+    }
+    let columnsDraft = null;
+    function openColumns() {
+      if (!P) return;
+      columnsDraft = projectColumnKeys();
+      renderColumnsModal();
+    }
+    function renderColumnsModal() {
+      if (!columnsDraft) return;
+      modal(
+        "Колонки списка",
+        '<div class="wide col-list">' +
+          columnDefs
+            .map(([key, title]) => {
+              const index = columnsDraft.indexOf(key);
+              return (
+                '<div class="col-row"><label class="dd-check"><input type="checkbox" ' +
+                (index >= 0 ? "checked" : "") +
+                " onchange=\"toggleColumnDraft('" +
+                key +
+                "', this.checked)\"> " +
+                esc(title) +
+                "</label><div class=\"grow\"></div><button type=\"button\" class=\"btn btn-ghost btn-icon\" title=\"Выше\" " +
+                (index <= 0 ? "disabled " : "") +
+                "onclick=\"moveColumnDraft('" +
+                key +
+                "',-1)\">↑</button><button type=\"button\" class=\"btn btn-ghost btn-icon\" title=\"Ниже\" " +
+                (index < 0 || index === columnsDraft.length - 1 ? "disabled " : "") +
+                "onclick=\"moveColumnDraft('" +
+                key +
+                "',1)\">↓</button></div>"
+              );
+            })
+            .join("") +
+          "</div>",
+        () => {
+          const keys = [...columnsDraft];
+          columnsDraft = null;
+          dlg.close();
+          setProjectColumns(keys);
+        },
+        "",
+        "Применить",
+      );
+    }
+    function toggleColumnDraft(key, on) {
+      if (!columnsDraft) return;
+      if (on && !columnsDraft.includes(key)) columnsDraft.push(key);
+      if (!on)
+        columnsDraft = columnsDraft.filter((item) => item !== key);
+      if (!columnsDraft.length) columnsDraft = [key];
+      renderColumnsModal();
+    }
+    function moveColumnDraft(key, direction) {
+      if (!columnsDraft) return;
+      const index = columnsDraft.indexOf(key),
+        target = index + direction;
+      if (index < 0 || target < 0 || target >= columnsDraft.length) return;
+      columnsDraft.splice(target, 0, columnsDraft.splice(index, 1)[0]);
+      renderColumnsModal();
+    }
+    function openUiSettings() {
+      modal(
+        "Настройки интерфейса",
+        select(
+          "Стартовый раздел",
+          "nav",
+          navs.map((n) => opt(n.key, n.title, prefs.nav)).join(""),
+        ) +
+          select(
+            "Плотность",
+            "density",
+            opt("comfortable", "Комфортная", prefs.density) +
+              opt("compact", "Компактная", prefs.density),
+          ) +
+          '<label class="dd-check wide"><input type="checkbox" name="collapsed" ' +
+          (prefs.sidebarCollapsed ? "checked" : "") +
+          "> Свернуть боковое меню</label>" +
+          btn("", "Колонки списка…", "dlg.close();openColumns()", "wide") +
+          btn("", "Сбросить настройки", "resetPrefs()", "wide"),
+        (f) => {
+          prefs.nav = f.nav;
+          ui.nav = f.nav;
+          prefs.density = f.density;
+          prefs.sidebarCollapsed = !!f.collapsed;
+          savePrefs();
+          dlg.close();
+          render(true);
+        },
+      );
+    }
+    function resetPrefs() {
+      try {
+        localStorage.removeItem(uiKey);
+      } catch {}
+      prefs = copy(defaultPrefs);
+      ui.nav = prefs.nav;
+      ui.chartMode = prefs.chartMode;
+      ui.teamTab = prefs.teamTab;
+      D = prefs.scale;
+      Object.assign(chartView, defaultPrefs.chartView);
+      savePrefs();
+      dlg.close();
+      render(true);
+    }
+    function loadExample() {
+      change(() => {
+        db.i = db.projects.push(makeDemoProject()) - 1;
+      });
+    }
+    function welcome() {
+      modal(
+        "Добро пожаловать в GantPro",
+        '<div class="wide welcome"><p>Планируйте проекты на диаграмме Ганта, доске и в календаре — в одном окне и без установки.</p><ul><li>Создайте проект и добавьте первую задачу.</li><li>Перетаскивайте полосы диаграммы и карточки доски.</li><li>Данные хранятся в браузере; облако — по желанию.</li></ul><div class="flex" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary" onclick="firstProject()">Создать проект</button><button type="button" class="btn" onclick="openExample()">Посмотреть пример</button></div></div>',
+      );
+    }
+    function firstProject() {
+      modal(
+        "Новый проект",
+        field("Название", "title", "", "text", "required maxlength=200", "wide"),
+        (f) => {
+          prefs.welcomeDone = true;
+          savePrefs();
+          change(() => {
+            P.name = f.title.trim();
+          });
+        },
+        "",
+        "Создать",
+      );
+    }
+    function openExample() {
+      prefs.welcomeDone = true;
+      savePrefs();
+      dlg.close();
+      try {
+        db.projects[db.i] = makeDemoProject();
+        calc();
+        persist();
+        render(true);
+      } catch (error) {
+        toast(error.message, "err");
+      }
+    }
+    function salvageWorkspace(saved) {
+      if (!saved || !Array.isArray(saved.projects)) return null;
+      const projects = [];
+      for (const project of saved.projects) {
+        try {
+          const candidate = { i: 0, projects: [project] };
+          validateWorkspace(candidate);
+          checkWorkspaceSchedule(candidate);
+          projects.push(project);
+        } catch {}
+      }
+      if (!projects.length) return null;
+      const i = Number.isInteger(saved.i)
+        ? Math.min(projects.length - 1, Math.max(0, saved.i))
+        : 0;
+      return { i, projects };
+    }
     function loadLocalWorkspace() {
-      let raw;
+      let raw = null;
       try {
         raw = localStorage.getItem(key);
         if (!raw) return;
         const saved = JSON.parse(raw);
-        validateWorkspace(saved);
-        checkWorkspaceSchedule(saved);
-        db = saved;
+        try {
+          validateWorkspace(saved);
+          checkWorkspaceSchedule(saved);
+          db = saved;
+          hadLocalData = true;
+          return;
+        } catch (error) {
+          const recovered = salvageWorkspace(saved);
+          if (!recovered) throw error;
+          db = recovered;
+          hadLocalData = true;
+          localLoadWarning =
+            "Часть локальных данных повреждена; уцелевшие проекты загружены.";
+        }
       } catch (error) {
         if (raw) {
-          let backup;
+          recoveryRaw = raw;
+          let backup = false;
           try {
             const archiveKey = key + ".recovery";
-            if (!localStorage.getItem(archiveKey))
-              localStorage.setItem(archiveKey, raw);
+            localStorage.setItem(archiveKey, raw);
             backup = localStorage.getItem(archiveKey) === raw;
           } catch {}
           if (!backup) localStorageReadOnly = true;
@@ -3460,7 +6273,23 @@
               : "Проверьте доступ к хранилищу браузера.");
       }
     }
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (document.querySelector("dialog[open]")) return;
+      if (ui.drawer) closePanel();
+      closeMenus();
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".dd")) closeMenus();
+    });
     loadLocalWorkspace();
     render();
+    if (
+      !prefs.welcomeDone &&
+      !hadLocalData &&
+      !localLoadWarning &&
+      !localStorageReadOnly
+    )
+      welcome();
   </script>
 </html>
