@@ -2091,6 +2091,107 @@
       padding-left: 18px;
       color: var(--g-muted);
     }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 7px 16px;
+      border-bottom: 1px solid var(--g-border);
+      background: var(--g-surface);
+      color: var(--g-muted);
+      font-size: 12px;
+    }
+    .chart-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chart-legend i {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border: 1px solid #c9d4e2;
+      border-radius: 3px;
+    }
+    .day.holiday {
+      background: #ffe0dd;
+    }
+    .day.transfer {
+      background: #fff0c2;
+    }
+    .day.vacation {
+      background: #e8dffc;
+    }
+    .day.short-day {
+      border-bottom: 3px solid #2a9fd6;
+    }
+    .cal-band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      z-index: 0;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+    .cal-band.holiday {
+      background: #ffd9d4;
+    }
+    .cal-band.transfer {
+      background: #ffe9a8;
+    }
+    .cal-band.vacation {
+      background: #d9c9fb;
+      opacity: 0.45;
+    }
+    .calendar-source {
+      display: grid;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--g-border);
+      border-radius: 8px;
+      background: var(--g-soft);
+      color: var(--g-muted);
+      font-size: 12px;
+    }
+    .calendar-cell.weekend {
+      background: #f4f7fb;
+    }
+    .calendar-cell.holiday {
+      background: #ffe9e6;
+    }
+    .calendar-cell.transfer {
+      background: #fff6d9;
+    }
+    .calendar-cell.vacation {
+      background: #f0e9ff;
+    }
+    .calendar-absence {
+      margin-top: 3px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #e3d6ff;
+      color: #5b3d99;
+      font-size: 10px;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .absence-warning {
+      padding: 10px 12px;
+      border: 1px solid #f0c36b;
+      border-radius: 8px;
+      background: #fff8e8;
+      color: #6f4a00;
+      font-size: 12px;
+    }
+    .absence-warning ul {
+      margin: 5px 0 6px;
+      padding-left: 18px;
+    }
+    .absence-warning b {
+      color: #8a5a00;
+    }
     @media print {
       .sidebar,
       .topbar,
@@ -2138,6 +2239,146 @@
       uid = () => Math.random().toString(36).slice(2, 10),
       now = new Date();
     let today = dayNumber(now);
+    /* CALENDAR_CORE_START */
+    const CALENDAR_CORE_DAY = 86400000;
+    const PRODUCTION_CALENDARS = {
+      2026: {
+        region: "RU",
+        source: "Постановление Правительства РФ от 24.09.2025 № 1466",
+        holidays: [
+          "2026-01-01",
+          "2026-01-02",
+          "2026-01-03",
+          "2026-01-04",
+          "2026-01-05",
+          "2026-01-06",
+          "2026-01-07",
+          "2026-01-08",
+          "2026-02-23",
+          "2026-03-08",
+          "2026-05-01",
+          "2026-05-09",
+          "2026-06-12",
+          "2026-11-04",
+        ],
+        transfers: [
+          { from: "2026-01-03", to: "2026-01-09" },
+          { from: "2026-01-04", to: "2026-12-31" },
+        ],
+        workdays: [],
+        shortDays: ["2026-04-30", "2026-05-08", "2026-06-11", "2026-11-03"],
+      },
+      2027: {
+        region: "RU",
+        source: "Постановление Правительства РФ от 17.09.2026 № 1187",
+        holidays: [
+          "2027-01-01",
+          "2027-01-02",
+          "2027-01-03",
+          "2027-01-04",
+          "2027-01-05",
+          "2027-01-06",
+          "2027-01-07",
+          "2027-01-08",
+          "2027-02-23",
+          "2027-03-08",
+          "2027-05-01",
+          "2027-05-09",
+          "2027-06-12",
+          "2027-11-04",
+        ],
+        transfers: [
+          { from: "2027-01-02", to: "2027-11-05" },
+          { from: "2027-01-03", to: "2027-12-31" },
+          { from: "2027-02-20", to: "2027-02-22" },
+        ],
+        workdays: ["2027-02-20"],
+        shortDays: ["2027-02-20", "2027-04-30", "2027-06-11", "2027-11-03"],
+      },
+    };
+    const calendarCore = (() => {
+      const dateKey = (date) =>
+        new Date(date * CALENDAR_CORE_DAY).toISOString().slice(0, 10);
+      const dateYear = (date) =>
+        new Date(date * CALENDAR_CORE_DAY).getUTCFullYear();
+      const weekday = (date) =>
+        new Date(date * CALENDAR_CORE_DAY).getUTCDay();
+      const normalDays = (calendar) =>
+        Array.isArray(calendar?.days) && calendar.days.length
+          ? calendar.days
+          : [1, 2, 3, 4, 5];
+      function productionData(calendar, date) {
+        const production = calendar?.production;
+        if (!production) return null;
+        const years = Array.isArray(production.years)
+          ? production.years
+          : [2026, 2027];
+        const year = dateYear(date);
+        return years.includes(year) ? PRODUCTION_CALENDARS[year] || null : null;
+      }
+      function productionDay(calendar, date) {
+        const data = productionData(calendar, date);
+        if (!data) return null;
+        const key = dateKey(date);
+        const transfer = data.transfers.find((item) => item.to === key);
+        return {
+          holiday: data.holidays.includes(key),
+          transfer: !!transfer,
+          transferFrom: transfer?.from || "",
+          workday: data.workdays.includes(key),
+          short: data.shortDays.includes(key),
+          source: data.source,
+          region: data.region,
+          date: key,
+        };
+      }
+      function workingDay(calendar, date) {
+        if (!calendar) return true;
+        if ((calendar.workdays || []).includes(date)) return true;
+        if ((calendar.exceptions || []).includes(date)) return false;
+        const production = productionDay(calendar, date);
+        if (production?.holiday || production?.transfer) return false;
+        if (production?.workday) return true;
+        return normalDays(calendar).includes(weekday(date));
+      }
+      function calendarKind(calendar, date) {
+        if (!calendar) return "";
+        if ((calendar.workdays || []).includes(date)) return "manual-work";
+        if ((calendar.exceptions || []).includes(date)) return "manual-off";
+        const production = productionDay(calendar, date);
+        if (production?.holiday) return "holiday";
+        if (production?.transfer) return "transfer";
+        if (production?.workday)
+          return production.short ? "short-work" : "work";
+        if (!normalDays(calendar).includes(weekday(date))) return "weekend";
+        return production?.short ? "short" : "work";
+      }
+      function absenceOn(absences, person, date) {
+        return (
+          (absences || []).find(
+            (item) =>
+              item.person === person &&
+              date >= item.from &&
+              date <= item.to,
+          ) || null
+        );
+      }
+      function absencesOn(absences, date) {
+        return (absences || []).filter(
+          (item) => date >= item.from && date <= item.to,
+        );
+      }
+      return {
+        productionDay,
+        workingDay,
+        calendarKind,
+        absenceOn,
+        absencesOn,
+        dateKey,
+        dateYear,
+      };
+    })();
+    /* CALENDAR_CORE_END */
     function refreshToday() {
       const next = dayNumber(new Date());
       if (next !== today) today = next;
@@ -2258,7 +2499,14 @@
       chartMode: "gantt",
       teamTab: "people",
       scale: 32,
-      chartView: { today: true, weekends: true, completed: true },
+      chartView: {
+        today: true,
+        weekends: true,
+        completed: true,
+        holidays: true,
+        transfers: true,
+        vacations: true,
+      },
       sidebarCollapsed: false,
       density: "comfortable",
     };
@@ -2327,11 +2575,69 @@
       FF: "Окончание → окончание",
       SF: "Начало → окончание",
     };
+    const absenceTypes = ["Отпуск", "Больничный", "Обучение", "Другое"];
     function working(date) {
-      return (
-        !P.calendar ||
-        (P.calendar.days.includes(new Date(date * day).getUTCDay()) &&
-          !P.calendar.exceptions.includes(date))
+      return calendarCore.workingDay(P.calendar, date);
+    }
+    function productionDay(date) {
+      return calendarCore.productionDay(P.calendar, date);
+    }
+    function calendarKind(date) {
+      return calendarCore.calendarKind(P.calendar, date);
+    }
+    function absencesOn(date) {
+      return calendarCore.absencesOn(P.absences, date);
+    }
+    function absenceOn(person, date) {
+      return calendarCore.absenceOn(P.absences, person, date);
+    }
+    function capacityOn(person, date) {
+      return absenceOn(person, date) ? 0 : capacity(person);
+    }
+    function absencePeople() {
+      return [
+        ...new Set([
+          ...leaves.map((task) => task.a).filter(Boolean),
+          ...(P.absences || []).map((item) => item.person).filter(Boolean),
+        ]),
+      ].sort();
+    }
+    function absenceDays(item) {
+      let count = 0;
+      for (let date = item.from; date <= item.to; date++)
+        if (working(date)) count++;
+      return count;
+    }
+    function absenceDaysFor(person) {
+      return (P.absences || [])
+        .filter((item) => item.person === person)
+        .reduce((sum, item) => sum + absenceDays(item), 0);
+    }
+    function nextAvailableDay(person, date) {
+      while (!working(date) || absenceOn(person, date)) date++;
+      return date;
+    }
+    function shiftTasksForAbsence(item) {
+      const start = nextAvailableDay(item.person, item.to + 1);
+      let shifted = 0;
+      for (const task of leaves)
+        if (
+          task.a === item.person &&
+          task.s <= item.to &&
+          end(task) >= item.from
+        ) {
+          task.requested = start;
+          shifted++;
+      }
+      return shifted;
+    }
+    function absenceWarnings(task) {
+      if (!task.a || task.type === "group") return [];
+      return (P.absences || []).filter(
+        (item) =>
+          item.person === task.a &&
+          task.s <= item.to &&
+          end(task) >= item.from,
       );
     }
     function workDate(date, offset = 0) {
@@ -2426,7 +2732,39 @@
       T.filter((task) => !task.parent).forEach(summarize);
     }
     function calendarSettings() {
-      const calendar = P.calendar || { days: [1, 2, 3, 4, 5], exceptions: [] };
+      const calendar = P.calendar || {
+          days: [1, 2, 3, 4, 5],
+          exceptions: [],
+          workdays: [],
+          production: { region: "RU", years: [2026, 2027] },
+          autoShift: false,
+        },
+        years = calendar.production?.years || [],
+        yearValue =
+          years.length === 2
+            ? "2026-2027"
+            : years.length === 1
+              ? String(years[0])
+              : "none",
+        productionSummary = [2026, 2027]
+          .filter((year) => years.includes(year))
+          .map((year) => {
+            const data = PRODUCTION_CALENDARS[year];
+            return (
+              "<div><b>" +
+              year +
+              "</b> · " +
+              data.holidays.length +
+              " праздников · " +
+              data.transfers.length +
+              " переносов · " +
+              data.shortDays.length +
+              " сокращённых дней<br><small>" +
+              esc(data.source) +
+              "</small></div>"
+            );
+          })
+          .join("");
       modal(
         "Рабочий календарь",
         select(
@@ -2446,6 +2784,30 @@
           "wide",
         ) +
           select(
+            "Производственный календарь",
+            "productionYears",
+            opt("none", "Не использовать · только ручные даты", yearValue) +
+              opt("2026", "Россия · 2026", yearValue) +
+              opt("2027", "Россия · 2027", yearValue) +
+              opt("2026-2027", "Россия · 2026–2027", yearValue),
+            "",
+            "wide",
+          ) +
+          select(
+            "Регион",
+            "region",
+            opt(
+              "RU",
+              "Российская Федерация · федеральный календарь",
+              calendar.production?.region || "RU",
+            ),
+            "",
+          ) +
+          '<div class="wide calendar-source">' +
+          (productionSummary ||
+            "<small>Встроенный календарь выключен. Праздники и переносы можно задать вручную ниже.</small>") +
+          "<small>Встроены 2026 и 2027 годы. Для других лет и регионов используйте ручные рабочие и нерабочие даты.</small></div>" +
+          select(
             "Рабочие дни",
             "days",
             ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
@@ -2457,7 +2819,14 @@
           ) +
           "<label>Нерабочие даты (ГГГГ-ММ-ДД, по одной на строку)<textarea name=exceptions>" +
           calendar.exceptions.map(iso).join("\n") +
-          "</textarea></label>",
+          "</textarea></label>" +
+          "<label>Рабочие даты — исключения из выходных/праздников (ГГГГ-ММ-ДД, по одной на строку)<textarea name=workdays>" +
+          (calendar.workdays || []).map(iso).join("\n") +
+          "</textarea></label>" +
+          '<label class="dd-check wide"><input type="checkbox" name="autoShift" ' +
+          (calendar.autoShift ? "checked" : "") +
+          "> Автоматически сдвигать задачи исполнителя на следующий рабочий день после отсутствия</label>" +
+          '<small class="wide">Отпуска и отсутствия задаются в разделе «Команда». Они не меняют производственный календарь проекта, но уменьшают доступность исполнителя и подсвечиваются на диаграмме.</small>',
         (fields, data) =>
           change(() => {
             if (fields.mode === "legacy") {
@@ -2488,14 +2857,41 @@
                   iso(date) !== value ||
                   Math.abs(date - today) > 36500
                 )
-                  throw Error("Проверьте даты исключений");
+                throw Error("Проверьте даты исключений");
                 return date;
               });
             if (!days.length) throw Error("Выберите хотя бы один рабочий день");
+            const workdays = (fields.workdays || "")
+              .split(/\s+/)
+              .filter(Boolean)
+              .map((value) => {
+                const date = Date.parse(value) / day;
+                if (
+                  !Number.isSafeInteger(date) ||
+                  iso(date) !== value ||
+                  Math.abs(date - today) > 36500
+                )
+                  throw Error("Проверьте рабочие даты исключений");
+                return date;
+              });
+            const productionYears =
+              fields.productionYears === "2026-2027"
+                ? [2026, 2027]
+                : fields.productionYears === "none"
+                  ? []
+                  : [Number(fields.productionYears)];
             const enabling = !P.calendar;
             if (enabling)
               leaves.forEach((task) => (task.requested = task.s));
-            P.calendar = { days, exceptions: [...new Set(exceptions)] };
+            P.calendar = {
+              days,
+              exceptions: [...new Set(exceptions)],
+              workdays: [...new Set(workdays)],
+              production: productionYears.length
+                ? { region: fields.region || "RU", years: productionYears }
+                : null,
+              autoShift: !!fields.autoShift,
+            };
           }),
       );
     }
@@ -2920,6 +3316,21 @@
         ) +
         btn(
           "",
+          (chartView.holidays ? "Скрыть" : "Показать") + " праздники",
+          "toggleChart('holidays')",
+        ) +
+        btn(
+          "",
+          (chartView.transfers ? "Скрыть" : "Показать") + " переносы",
+          "toggleChart('transfers')",
+        ) +
+        btn(
+          "",
+          (chartView.vacations ? "Скрыть" : "Показать") + " отпуска",
+          "toggleChart('vacations')",
+        ) +
+        btn(
+          "",
           (chartView.completed ? "Скрыть" : "Показать") + " выполненные",
           "toggleChart('completed')",
         ) +
@@ -3080,6 +3491,9 @@
         "<main>" +
         topbarHTML() +
         toolbarHTML(filtered) +
+        (ui.nav === "chart" && ui.chartMode === "gantt"
+          ? chartLegendHTML()
+          : "") +
         chipsHTML() +
         '<div id="view"></div>' +
         "</main>";
@@ -3183,16 +3597,13 @@
           (steps
             ? i % steps == 0
             : date.getUTCDate() == 1 || date.getUTCDate() == 16)
-        )
+        ) {
+          const dayInfo = chartDayInfo(d, steps || 14);
           head +=
             '<div class="day ' +
-            (d == today
-              ? "today"
-              : chartView.weekends &&
-                  steps == 1 &&
-                  (P.calendar ? !working(d) : [6, 0].includes(date.getUTCDay()))
-                ? "weekend"
-                : "") +
+            (d == today ? "today" : dayInfo.classes.join(" ")) +
+            '" title="' +
+            esc(dayInfo.title) +
             '" style="left:' +
             i * D +
             "px;width:" +
@@ -3200,6 +3611,7 @@
             'px">' +
             (steps == 7 ? short(d) : date.getUTCDate()) +
             "</div>";
+        }
       }
       let danger = new Set();
       function mark(x) {
@@ -3214,6 +3626,7 @@
         leaves
           .filter((x) => end(x) == Math.max(...leaves.map(end)))
           .forEach(mark);
+      const bands = calendarBands(origin, count);
       let paths = "",
         rows = shown
           .map((x, i) => {
@@ -3314,6 +3727,7 @@
               '%</div></div><div class=track style="width:' +
               w +
               'px">' +
+              bands +
               bar +
               (base && x.plan
                 ? '<div style="position:absolute;top:38px;height:4px;background:#a0abc1;left:' +
@@ -3453,25 +3867,34 @@
       if (x && x.type != "group") change(() => (x.status = i));
     }
     function resources(a) {
-      if (!a.length)
+      const people = [
+        ...new Set([
+          ...peopleIn(a),
+          ...(P.absences || []).map((item) => item.person),
+        ]),
+      ].sort();
+      if (!people.length)
         return empty(
           "Загрузки пока нет",
           "Добавьте задачи с исполнителями и плановыми часами.",
           btn("plus", "Добавить задачу", "newTask()", "btn-primary"),
         );
       let start = a.length ? Math.min(...a.map((x) => x.s)) : today,
-        n = Math.min(366, Math.max(14, Math.max(...a.map(end)) - start + 1)),
+        n = a.length
+          ? Math.min(366, Math.max(14, Math.max(...a.map(end)) - start + 1))
+          : 14,
         days = Array.from({ length: n }, (_, i) => start + i);
       return (
-        '<p style="padding-left:16px">В ячейках — плановые часы в день · Красным отмечено превышение доступности · До 366 дней с начала периода</p>' +
+        '<p style="padding-left:16px">В ячейках — плановые часы в день · Красным отмечено превышение доступности · Фиолетовым — отсутствие исполнителя · До 366 дней с начала периода</p>' +
         btn("", "Доступность", "editCapacity()") +
+        btn("plus", "Отпуск / отсутствие", "editAbsence()") +
         "<table><tr><th>Исполнитель</th><th>План, ч</th><th>Факт, ч</th><th>Доступность, ч/день</th>" +
         days
           .map(short)
           .map((t) => "<th>" + t + "</th>")
           .join("") +
         "</tr>" +
-        peopleIn(a)
+        people
           .map((name) => {
             let b = a.filter((x) => x.a == name);
             return (
@@ -3494,11 +3917,26 @@
                       (x.n && d >= x.s && d <= end(x) && working(d) ? x.h : 0),
                     0,
                   );
+                  const away = absenceOn(name, d),
+                    available = away ? 0 : capacity(name),
+                    over = h > available,
+                    title = (away ? "Отсутствие: " + away.type : "")
+                      .concat(over ? (away ? " · " : "") + "Превышение доступности" : "");
                   return (
-                    '<td style="background:' +
-                    (h > capacity(name) ? "#ffd9df" : h ? "#d8f6ea" : "white") +
+                    '<td' +
+                    (title ? ' title="' + esc(title) + '"' : "") +
+                    ' style="background:' +
+                    (away
+                      ? h
+                        ? "#ffd2c7"
+                        : "#eee6ff"
+                      : over
+                        ? "#ffd9df"
+                        : h
+                          ? "#d8f6ea"
+                          : "white") +
                     '">' +
-                    (h || "·") +
+                    (away ? (h ? h + "!" : "отп.") : h || "·") +
                     "</td>"
                   );
                 })
@@ -3586,9 +4024,93 @@
     let priorityFilter = "",
       lateOnly = false;
     const chartView = Object.assign(
-      { today: true, weekends: true, completed: true },
+      {
+        today: true,
+        weekends: true,
+        completed: true,
+        holidays: true,
+        transfers: true,
+        vacations: true,
+      },
       prefs.chartView || {},
     );
+    function chartDayInfo(from, span = 1) {
+      let vacation = [],
+        holiday = false,
+        transfer = false,
+        weekend = false,
+        short = false;
+      for (let i = 0; i < span; i++) {
+        const date = from + i;
+        vacation.push(...absencesOn(date));
+        const production = productionDay(date);
+        holiday ||= !!production?.holiday;
+        transfer ||= !!production?.transfer;
+        weekend ||= !working(date);
+        short ||= !!production?.short;
+      }
+      const classes = [];
+      if (vacation.length && chartView.vacations) classes.push("vacation");
+      else if (holiday && chartView.holidays) classes.push("holiday");
+      else if (transfer && chartView.transfers) classes.push("transfer");
+      else if (weekend && chartView.weekends) classes.push("weekend");
+      if (short) classes.push("short-day");
+      return {
+        classes,
+        title: [
+          vacation.length
+            ? "Отпуск: " + [...new Set(vacation.map((item) => item.person))].join(", ")
+            : "",
+          holiday ? "Праздник" : "",
+          transfer ? "Перенос выходного" : "",
+          short ? "Сокращённый день" : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    }
+    function calendarBands(from, count) {
+      let bands = "";
+      for (let i = 0; i < count; i++) {
+        const info = chartDayInfo(from + i);
+        const kind = info.classes.find((name) =>
+          ["vacation", "holiday", "transfer"].includes(name),
+        );
+        if (kind)
+          bands +=
+            '<i class="cal-band ' +
+            kind +
+            '" style="left:' +
+            i * D +
+            "px;width:" +
+            D +
+            'px"></i>';
+      }
+      return bands;
+    }
+    function chartLegendHTML() {
+      const items = [
+        ["weekends", "Выходные", "#eaf0f8"],
+        ["holidays", "Праздники", "#ffe0dd"],
+        ["transfers", "Переносы", "#fff0c2"],
+        ["vacations", "Отпуска", "#e8dffc"],
+        ["short", "Сокращённые дни", "#d9f0ff"],
+      ].filter(([key]) => key === "short" || chartView[key]);
+      return (
+        '<div class="chart-legend">' +
+        items
+          .map(
+            ([, label, color]) =>
+              '<span><i style="background:' +
+              color +
+              '"></i>' +
+              label +
+              "</span>",
+          )
+          .join("") +
+        "</div>"
+      );
+    }
     function calendar(tasks) {
       const current = new Date(calendarDate * day);
       const month = current.getUTCMonth();
@@ -3603,6 +4125,24 @@
       const cells = Array.from({ length: 42 }, (_, i) => {
         const date = firstDay + i;
         const d = new Date(date * day);
+        const kind = calendarKind(date);
+        const away = absencesOn(date);
+        const kindLabel = {
+          holiday: "Праздник",
+          transfer: "Перенос выходного",
+          weekend: "Выходной",
+          short: "Сокращённый день",
+          "short-work": "Рабочая суббота, сокращённый день",
+          "manual-off": "Нерабочий день",
+          "manual-work": "Рабочий день",
+        }[kind];
+        const cellTitle = [
+          iso(date),
+          kindLabel,
+          ...away.map((item) => item.person + " · " + item.type),
+        ]
+          .filter(Boolean)
+          .join(" · ");
         const matching = tasks.filter(
           (task) => task.s <= date && end(task) >= date,
         );
@@ -3611,6 +4151,11 @@
           (d.getUTCMonth() !== month ? "outside" : "") +
           " " +
           (date === today ? "current" : "") +
+          " " +
+          kind +
+          (away.length ? " vacation" : "") +
+          '" title="' +
+          esc(cellTitle) +
           '">' +
           btn(
             "",
@@ -3619,6 +4164,16 @@
             "flat date-label",
             "Добавить задачу на " + iso(date),
           ) +
+          away
+            .map(
+              (item) =>
+                '<div class="calendar-absence">' +
+                esc(item.person) +
+                " · " +
+                esc(item.type) +
+                "</div>",
+            )
+            .join("") +
           matching
             .map(
               (task) =>
@@ -3730,16 +4285,34 @@
       );
     }
     function roster(tasks) {
-      const people = peopleIn(tasks);
+      const people = [
+          ...new Set([
+            ...peopleIn(tasks),
+            ...(P.absences || []).map((item) => item.person),
+          ]),
+        ].sort(),
+        absences = [...(P.absences || [])].sort(
+          (a, b) => a.from - b.from || a.person.localeCompare(b.person, "ru"),
+        );
       if (!people.length)
         return empty(
           "Пока никого нет",
-          "Назначьте исполнителей задачам — они появятся здесь.",
+          "Назначьте исполнителей задачам или добавьте отсутствие — они появятся здесь.",
+          btn("plus", "Отпуск / отсутствие", "editAbsence()", "btn-primary"),
         );
       return (
-        '<section class="section"><h2>Исполнители проекта</h2>' +
+        '<section class="section"><div class="flex"><h2>Исполнители проекта</h2><div class="space"></div>' +
+        btn("plus", "Отпуск / отсутствие", "editAbsence()") +
+        "</div>" +
         simpleTable(
-          ["Исполнитель", "Задачи", "Готово", "План, ч", "Факт, ч"],
+          [
+            "Исполнитель",
+            "Задачи",
+            "Готово",
+            "План, ч",
+            "Факт, ч",
+            "Отпуск, раб. дн.",
+          ],
           people.map((person) => {
             const assigned = tasks.filter((task) => task.a === person);
             return [
@@ -3748,11 +4321,115 @@
               assigned.filter((task) => state(task) === 2).length,
               number(total(assigned, (task) => task.n * task.h)),
               number(actualHours(tasks, person)),
+              absenceDaysFor(person),
             ];
           }),
         ) +
+        "</section>" +
+        '<section class="section"><div class="flex"><h2>Отсутствия</h2><div class="space"></div>' +
+        btn("plus", "Добавить", "editAbsence()", "btn-primary") +
+        "</div>" +
+        (absences.length
+          ? simpleTable(
+              ["Сотрудник", "Период", "Тип", "Раб. дней", "Комментарий", ""],
+              absences.map((item) => [
+                esc(item.person),
+                iso(item.from) + " — " + iso(item.to),
+                esc(item.type),
+                absenceDays(item),
+                esc(item.note || "—"),
+                btn("edit", "Изменить", "editAbsence('" + item.id + "')", "") +
+                  btn(
+                    "",
+                    "Удалить",
+                    "removeAbsence('" + item.id + "')",
+                    "danger",
+                  ),
+              ]),
+            )
+          : '<p class="muted" style="padding:0 16px">Отсутствий пока нет. Добавьте отпуск или больничный, чтобы уменьшить доступность исполнителя и увидеть предупреждения по задачам.</p>') +
         "</section>"
       );
+    }
+    function editAbsence(id) {
+      const current = (P.absences || []).find((item) => item.id === id),
+        people = absencePeople();
+      if (!people.length)
+        return alert("Сначала назначьте исполнителя в карточке задачи.");
+      modal(
+        current ? "Изменить отсутствие" : "Отпуск / отсутствие",
+        select(
+          "Сотрудник",
+          "person",
+          people.map((name) => opt(name, name, current?.person || name)).join(""),
+          "required",
+          "wide",
+        ) +
+          field(
+            "С",
+            "from",
+            current ? iso(current.from) : iso(today),
+            "date",
+            "required",
+          ) +
+          field(
+            "По",
+            "to",
+            current ? iso(current.to) : iso(today),
+            "date",
+            "required",
+          ) +
+          select(
+            "Тип",
+            "type",
+            absenceTypes
+              .map((type) => opt(type, type, current?.type || "Отпуск"))
+              .join(""),
+          ) +
+          '<label class="wide">Комментарий<textarea name="note" maxlength="500" rows="3">' +
+          esc(current?.note || "") +
+          "</textarea></label>" +
+          '<small class="wide">Отсутствие уменьшает доступность исполнителя до 0 часов в эти дни. Задачи с пересечением будут отмечены предупреждением.</small>' +
+          (P.calendar?.autoShift
+            ? '<small class="wide"><b>Автоперенос включён:</b> пересекающиеся задачи будут перенесены на следующий рабочий день после отсутствия.</small>'
+            : ""),
+        (fields) =>
+          change(() => {
+            const from = Date.parse(fields.from) / day,
+              to = Date.parse(fields.to) / day;
+            if (
+              !Number.isSafeInteger(from) ||
+              !Number.isSafeInteger(to) ||
+              iso(from) !== fields.from ||
+              iso(to) !== fields.to
+            )
+              throw Error("Проверьте даты отсутствия");
+            if (from > to) throw Error("Дата начала позже даты окончания");
+            const item = {
+              id: current?.id || uid(),
+              person: fields.person,
+              from,
+              to,
+              type: fields.type,
+              note: (fields.note || "").trim(),
+            };
+            P.absences = P.absences || [];
+            const index = P.absences.findIndex((entry) => entry.id === item.id);
+            if (index < 0) P.absences.push(item);
+            else P.absences[index] = item;
+            if (P.calendar?.autoShift) shiftTasksForAbsence(item);
+          }),
+        current
+          ? btn("", "Удалить", "removeAbsence('" + current.id + "')", "danger")
+          : "",
+        current ? "Сохранить" : "Добавить",
+      );
+    }
+    function removeAbsence(id) {
+      if (!confirm("Удалить отсутствие?")) return;
+      change(() => {
+        P.absences = (P.absences || []).filter((item) => item.id !== id);
+      });
     }
     function timesheet(tasks) {
       const logs = tasks
@@ -4283,17 +4960,16 @@
           Object.entries({
             today: "маркер текущей даты",
             weekends: "выходные",
+            holidays: "праздники",
+            transfers: "переносы",
+            vacations: "отпуска",
             completed: "завершённые задачи",
           })
             .map(([key, title]) =>
               btn(
                 "",
                 (chartView[key] ? "Скрыть " : "Показать ") + title,
-                "chartView." +
-                  key +
-                  "=!chartView." +
-                  key +
-                  ";dlg.close();render()",
+                "dlg.close();toggleChart('" + key + "')",
                 "wide",
               ),
             )
@@ -4656,7 +5332,37 @@
             !p.calendar.days.length ||
             !p.calendar.days.every((d) => int(d) && d >= 0 && d <= 6) ||
             !Array.isArray(p.calendar.exceptions) ||
-            !p.calendar.exceptions.every(validDate))) ||
+            !p.calendar.exceptions.every(validDate) ||
+            (p.calendar.workdays != null &&
+              (!Array.isArray(p.calendar.workdays) ||
+                !p.calendar.workdays.every(validDate))) ||
+            (p.calendar.production != null &&
+              (typeof p.calendar.production !== "object" ||
+                typeof p.calendar.production.region !== "string" ||
+                !Array.isArray(p.calendar.production.years) ||
+                !p.calendar.production.years.every(
+                  (year) => year === 2026 || year === 2027,
+                ))) ||
+            (p.calendar.autoShift != null &&
+              typeof p.calendar.autoShift !== "boolean"))) ||
+        (p.absences &&
+          (!Array.isArray(p.absences) ||
+            new Set(p.absences.map((item) => item?.id)).size !==
+              p.absences.length ||
+            !p.absences.every(
+              (item) =>
+                item &&
+                /^[a-z0-9]+$/i.test(item.id) &&
+                typeof item.person === "string" &&
+                item.person.length <= 120 &&
+                validDate(item.from) &&
+                validDate(item.to) &&
+                item.from <= item.to &&
+                typeof item.type === "string" &&
+                item.type.length <= 40 &&
+                typeof item.note === "string" &&
+                item.note.length <= 500,
+            ))) ||
         (p.capacity &&
           (!Array.isArray(p.capacity) ||
             !p.capacity.every(
@@ -5933,6 +6639,31 @@
         ">" +
         esc(x.note || "") +
         "</textarea></label>" +
+        (() => {
+          const warnings = absenceWarnings(x);
+          if (!warnings.length) return "";
+          return (
+            '<div class="absence-warning pfield-wide"><b>Пересечение с отсутствием</b><ul>' +
+            warnings
+              .map(
+                (item) =>
+                  "<li>" +
+                  esc(item.type) +
+                  " · " +
+                  iso(item.from) +
+                  " — " +
+                  iso(item.to) +
+                  (item.note ? " · " + esc(item.note) : "") +
+                  "</li>",
+              )
+              .join("") +
+            "</ul><small>Задача пересекается с отсутствием исполнителя. Проверьте сроки" +
+            (P.calendar?.autoShift
+              ? "; автоперенос включён и сработает при сохранении отсутствия."
+              : " или включите автоперенос в настройках рабочего календаря.") +
+            "</small></div>"
+          );
+        })() +
         '<datalist id="people-list">' +
         [...new Set([...people, ...leaves.map((task) => task.a)])]
           .filter(Boolean)
