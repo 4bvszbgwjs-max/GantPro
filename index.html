@@ -2216,6 +2216,32 @@
     .team-load-hint {
       margin: 0 16px 10px;
     }
+    .calendar-context {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 16px;
+      margin: 0 16px 10px;
+      padding: 9px 12px;
+      border: 1px solid #e3e9f2;
+      border-radius: 9px;
+      background: #f8fafc;
+      color: #5a6b82;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .calendar-context b {
+      color: #334155;
+    }
+    .calendar-warning {
+      flex-basis: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #fff8e8;
+      color: #7a5200;
+    }
+    .calendar-ok {
+      color: #146b50;
+    }
     .team-load-scroll {
       margin: 0 16px;
       overflow: auto;
@@ -2986,10 +3012,14 @@
     function weekDates(start) {
       return Array.from({ length: 7 }, (_, index) => start + index);
     }
-    function workingDaysBetween(from, to) {
+    function workingDaysBetweenIn(calendar, from, to) {
       let count = 0;
-      for (let date = from; date <= to; date++) if (teamWorking(date)) count++;
+      for (let date = from; date <= to; date++)
+        if (calendarCore.workingDay(calendar, date)) count++;
       return count;
+    }
+    function workingDaysBetween(from, to) {
+      return workingDaysBetweenIn(teamCalendar(), from, to);
     }
     function plannedEntries(person, from, to, exclude) {
       const result = [];
@@ -3006,7 +3036,7 @@
           const start = Math.max(from, task.s),
             finish = Math.min(to, projectTaskEnd(task, project));
           if (start > finish) continue;
-          const days = workingDaysBetween(start, finish);
+          const days = workingDaysBetweenIn(project.calendar, start, finish);
           if (!days) continue;
           result.push({
             project,
@@ -3055,6 +3085,81 @@
         available,
         overloaded: planned > available + 0.01,
         free: Math.max(0, available - planned),
+      };
+    }
+    function calendarLabel(calendar) {
+      if (!calendar) return "календарные дни";
+      const names = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"],
+        days = (
+          Array.isArray(calendar.days) && calendar.days.length
+            ? calendar.days
+            : [1, 2, 3, 4, 5]
+        )
+          .slice()
+          .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+          .map((day) => names[day])
+          .join(", "),
+        years = calendar.production?.years || [],
+        production = years.length
+          ? " · РФ " +
+            (years.length === 1
+              ? years[0]
+              : years[0] + "–" + years[years.length - 1])
+          : "";
+      return days + production;
+    }
+    function plural(count, one, few, many) {
+      const last = count % 10,
+        lastTwo = count % 100;
+      if (last === 1 && lastTwo !== 11) return one;
+      if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return few;
+      return many;
+    }
+    function calendarDifference(project, weeks) {
+      const tasks = (project?.tasks || []).filter(
+        (task) => task.type !== "group",
+      );
+      if (!tasks.length) return null;
+      if (!project.calendar)
+        return {
+          project,
+          legacy: true,
+          count: null,
+          label: "календарные дни",
+        };
+      let count = 0;
+      for (const start of weeks) {
+        for (let offset = 0; offset < 7; offset++) {
+          const date = start + offset;
+          if (
+            calendarCore.workingDay(project.calendar, date) !== teamWorking(date)
+          )
+            count++;
+        }
+      }
+      return count
+        ? {
+            project,
+            legacy: false,
+            count,
+            label: calendarLabel(project.calendar),
+          }
+        : null;
+    }
+    function calendarContext(weeks) {
+      const projects = allProjects().filter((project) =>
+        (project.tasks || []).some((task) => task.type !== "group"),
+      );
+      return {
+        team: calendarLabel(teamCalendar()),
+        projects: projects.length,
+        calendars: projects.map((project) => ({
+          project,
+          label: calendarLabel(project.calendar),
+        })),
+        differences: projects
+          .map((project) => calendarDifference(project, weeks))
+          .filter(Boolean),
       };
     }
     function globalWeeks() {
@@ -4428,19 +4533,55 @@
             },
             { planned: 0, available: 0 },
           ),
-        );
+        ),
+        calendarInfo = calendarContext(weeks),
+        projectCalendars = calendarInfo.calendars
+          .map(
+            (item) => esc(item.project.name) + " — " + esc(item.label),
+          )
+          .join("; "),
+        calendarWarning = calendarInfo.differences.length
+          ? '<span class="calendar-warning"><b>Разные рабочие дни:</b> ' +
+            calendarInfo.differences
+              .slice(0, 4)
+              .map(
+                (item) =>
+                  esc(item.project.name) +
+                  " (" +
+                  esc(item.legacy ? "календарные дни" : item.label) +
+                  ")",
+              )
+              .join("; ") +
+            (calendarInfo.differences.length > 4
+              ? " и ещё " + (calendarInfo.differences.length - 4)
+              : "") +
+            "</span>"
+          : '<span class="calendar-ok">Рабочие дни проектов совпадают с командным календарём на выбранном периоде.</span>',
+        projectCount = allProjects().length,
+        projectWord = plural(projectCount, "проект", "проекта", "проектов"),
+        overloadWord = plural(overloads, "перегрузка", "перегрузки", "перегрузок");
       return (
         '<section class="section team-load-section"><div class="flex"><h2>Все проекты</h2>' +
         '<span class="badge">' +
-        allProjects().length +
-        (allProjects().length === 1 ? " проект · " : " проектов · ") +
+        projectCount +
+        " " +
+        projectWord +
+        " · " +
         overloads +
-        (overloads === 1 ? " перегрузка" : " перегрузок") +
+        " " +
+        overloadWord +
         "</span><div class=space></div>" +
         btn("", "Нормы", "editTeamCapacity()") +
         btn("plus", "Отпуск / отсутствие", "editAbsence()", "btn-primary") +
         "</div>" +
         '<p class="muted team-load-hint">План по всем проектам на неделю пн–вс. В ячейке — план / доступно; красная ячейка означает перегрузку. Нажмите на неделю, чтобы увидеть задачи и перейти к ним.</p>' +
+        '<div class="calendar-context"><span><b>План:</b> ' +
+        (projectCalendars || "нет проектов с задачами") +
+        '</span><span><b>Доступность:</b> ' +
+        esc(calendarInfo.team) +
+        "</span>" +
+        calendarWarning +
+        "</div>" +
         '<div class="team-load-scroll"><table class="team-load"><thead><tr><th>Сотрудник</th>' +
         weeks
           .map(
@@ -6052,7 +6193,7 @@
     function help() {
       modal(
         "Как работать",
-        "<div class=wide>Нажмите на название или полосу, чтобы открыть задачу. Перетащите полосу для переноса или её правый край для изменения длительности.<p>Создайте этап через выбор типа новой задачи. Родительский этап меняется в карточке, порядок — кнопками выше и ниже. Веха занимает одну дату без трудозатрат.</p><p>В старых проектах сроки считаются в календарных днях. Включите рабочий календарь в настройках диаграммы для четырёх типов связей, лагов и перерасчёта сроков в обе стороны. На доске перетащите карточку между колонками.</p>Данные сохраняются в браузере. После входа в Supabase проекты аккаунта сохраняются автоматически. Регулярно сохраняйте проект через Экспорт → JSON.</div>",
+        "<div class=wide>Нажмите на название или полосу, чтобы открыть задачу. Перетащите полосу для переноса или её правый край для изменения длительности.<p>Создайте этап через выбор типа новой задачи. Родительский этап меняется в карточке, порядок — кнопками выше и ниже. Веха занимает одну дату без трудозатрат.</p><p>В старых проектах сроки считаются в календарных днях. Включите рабочий календарь в настройках диаграммы для четырёх типов связей, лагов и перерасчёта сроков в обе стороны. На доске перетащите карточку между колонками.</p>Данные сохраняются в браузере. После входа в Supabase проекты аккаунта сохраняются автоматически. Регулярно сохраняйте рабочее пространство через Экспорт → «Рабочее пространство JSON».</div>",
       );
     }
     function exportsMenu() {
@@ -6066,10 +6207,11 @@
               "wide",
             )
           : "") +
+          btn("", "Рабочее пространство JSON", "downloadWorkspace()", "wide") +
           btn("", "Проект JSON", "download(false)", "wide") +
           btn("", "Таблица CSV", "download(true)", "wide") +
           btn("", "Печать / PDF", "dlg.close();window.print()", "wide") +
-          btn("", "Импорт проекта JSON", "file.click()", "wide"),
+          btn("", "Импорт JSON (проект или пространство)", "file.click()", "wide"),
       );
     }
     function downloadRecovery() {
@@ -6104,6 +6246,45 @@
         csv ? "text/csv" : "application/json",
       );
     }
+    function workspacePayload() {
+      return {
+        format: "gantpro-workspace",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        projects: copy(allProjects()),
+        i: db.i,
+        team: copy(teamState()),
+      };
+    }
+    function downloadWorkspace() {
+      downloadFile(
+        JSON.stringify(workspacePayload(), null, 2),
+        "gantpro-workspace.json",
+        "application/json",
+      );
+    }
+    function importWorkspace(workspace) {
+      validateWorkspace(workspace);
+      const count = workspace.projects.length;
+      if (
+        !confirm(
+          "Импорт заменит текущие проекты и команду (" +
+            count +
+            " " +
+            plural(count, "проект", "проекта", "проектов") +
+            "). Продолжить?",
+        )
+      )
+        return;
+      clearFilter();
+      change(() => {
+        db = {
+          i: workspace.i,
+          projects: copy(workspace.projects),
+          team: copy(workspace.team),
+        };
+      });
+    }
     function downloadFile(data, filename, type) {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([data], { type }));
@@ -6114,9 +6295,15 @@
     }
     file.onchange = async () => {
       try {
-        importProject(JSON.parse(await file.files[0].text()));
+        const parsed = JSON.parse(await file.files[0].text());
+        if (
+          parsed?.format === "gantpro-workspace" ||
+          (Array.isArray(parsed?.projects) && Number.isInteger(parsed?.i))
+        )
+          importWorkspace(parsed);
+        else importProject(parsed);
       } catch {
-        alert("Нужен файл проекта JSON из GantPro");
+        alert("Нужен файл проекта или рабочего пространства JSON из GantPro");
       } finally {
         file.value = "";
       }
@@ -6124,29 +6311,36 @@
     function validDate(value) {
       return Number.isSafeInteger(value) && Math.abs(value - today) <= 36500;
     }
+    function validCalendar(calendar) {
+      if (!calendar) return true;
+      return (
+        Array.isArray(calendar.days) &&
+        calendar.days.length &&
+        calendar.days.every(
+          (day) => Number.isSafeInteger(day) && day >= 0 && day <= 6,
+        ) &&
+        Array.isArray(calendar.exceptions) &&
+        calendar.exceptions.every(validDate) &&
+        (calendar.workdays == null ||
+          (Array.isArray(calendar.workdays) &&
+            calendar.workdays.every(validDate))) &&
+        (calendar.production == null ||
+          (typeof calendar.production === "object" &&
+            typeof calendar.production.region === "string" &&
+            Array.isArray(calendar.production.years) &&
+            calendar.production.years.every(
+              (year) => year === 2026 || year === 2027,
+            ))) &&
+        (calendar.autoShift == null ||
+          typeof calendar.autoShift === "boolean")
+      );
+    }
     function validateProject(p, archive = false) {
       let t = p?.tasks,
         int = Number.isSafeInteger;
       if (
         typeof p?.name != "string" ||
-        (p.calendar &&
-          (!Array.isArray(p.calendar.days) ||
-            !p.calendar.days.length ||
-            !p.calendar.days.every((d) => int(d) && d >= 0 && d <= 6) ||
-            !Array.isArray(p.calendar.exceptions) ||
-            !p.calendar.exceptions.every(validDate) ||
-            (p.calendar.workdays != null &&
-              (!Array.isArray(p.calendar.workdays) ||
-                !p.calendar.workdays.every(validDate))) ||
-            (p.calendar.production != null &&
-              (typeof p.calendar.production !== "object" ||
-                typeof p.calendar.production.region !== "string" ||
-                !Array.isArray(p.calendar.production.years) ||
-                !p.calendar.production.years.every(
-                  (year) => year === 2026 || year === 2027,
-                ))) ||
-            (p.calendar.autoShift != null &&
-              typeof p.calendar.autoShift !== "boolean"))) ||
+        !validCalendar(p.calendar) ||
         (p.absences &&
           (!Array.isArray(p.absences) ||
             new Set(p.absences.map((item) => item?.id)).size !==
@@ -6338,6 +6532,46 @@
         }
       }
     }
+    function validateTeam(team) {
+      if (!team || typeof team !== "object" || Array.isArray(team))
+        throw Error("Некорректные данные команды рабочего пространства");
+      if (
+        !Array.isArray(team.absences) ||
+        new Set(team.absences.map((item) => item?.id)).size !==
+          team.absences.length ||
+        !team.absences.every(
+          (item) =>
+            item &&
+            /^[a-z0-9]+$/i.test(item.id) &&
+            typeof item.person === "string" &&
+            item.person.length <= 120 &&
+            validDate(item.from) &&
+            validDate(item.to) &&
+            item.from <= item.to &&
+            typeof item.type === "string" &&
+            item.type.length <= 40 &&
+            typeof item.note === "string" &&
+            item.note.length <= 500,
+        )
+      )
+        throw Error("Некорректные отсутствия в рабочем пространстве");
+      if (
+        !Array.isArray(team.capacity) ||
+        new Set(team.capacity.map((item) => item?.name)).size !==
+          team.capacity.length ||
+        !team.capacity.every(
+          (item) =>
+            item &&
+            typeof item.name === "string" &&
+            Number.isFinite(item.hours) &&
+            item.hours >= 0 &&
+            item.hours <= 24,
+        )
+      )
+        throw Error("Некорректные нормы в рабочем пространстве");
+      if (!validCalendar(team.calendar))
+        throw Error("Некорректный календарь команды");
+    }
     function validateWorkspace(workspace) {
       if (
         !Array.isArray(workspace?.projects) ||
@@ -6345,6 +6579,17 @@
         !workspace.projects[workspace.i]
       )
         throw Error("Некорректные данные рабочего пространства");
+      if (workspace.team == null) workspace.team = {};
+      else if (
+        typeof workspace.team !== "object" ||
+        Array.isArray(workspace.team)
+      )
+        throw Error("Некорректные данные команды рабочего пространства");
+      if (workspace.team.absences == null) workspace.team.absences = [];
+      if (workspace.team.capacity == null) workspace.team.capacity = [];
+      if (workspace.team.calendar === undefined)
+        workspace.team.calendar = null;
+      validateTeam(workspace.team);
       workspace.projects.forEach((project) => validateProject(project));
       const seen = new Set();
       for (const project of workspace.projects) {
@@ -7243,7 +7488,8 @@
       const from = task.s,
         to = end(task),
         taskHours =
-          workingDaysBetween(from, to) * Math.max(0, Number(task.h) || 0);
+          workingDaysBetweenIn(P.calendar, from, to) *
+          Math.max(0, Number(task.h) || 0);
       return allPeople()
         .map((name) => {
           const entries = plannedEntries(name, from, to, {
@@ -7517,7 +7763,7 @@
             task.requested = (task.requested ?? task.s) + scenario.days;
           else task.s += scenario.days;
         }
-        if (scenario.assignee) task.a = scenario.assignee;
+        if (scenario.assignee) assignTask(task, scenario.assignee);
         if (scenario.absenceFrom !== null) {
           const item = {
             id: uid(),

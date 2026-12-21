@@ -35,6 +35,26 @@ vm.runInContext(
     "\n;globalThis.availableHours = availableHours;",
   context,
 );
+vm.runInContext(
+  block("function workingDaysBetweenIn(", "function plannedEntries(") +
+    "\n;globalThis.workingDaysBetweenIn = workingDaysBetweenIn;",
+  context,
+);
+vm.runInContext(
+  block("function plannedEntries(", "function plannedHours(") +
+    "\n;globalThis.plannedEntries = plannedEntries;",
+  context,
+);
+vm.runInContext(
+  block("function assignTask(", "const total") +
+    "\n;globalThis.assignTask = assignTask;",
+  context,
+);
+vm.runInContext(
+  block("function applyWhatIf(", "function panelPicker") +
+    "\n;globalThis.applyWhatIf = applyWhatIf;",
+  context,
+);
 
 const calendar = {
   days: [1, 2, 3, 4, 5],
@@ -78,6 +98,59 @@ assert.equal(
   context.availableHours("Тест", date("2026-12-14"), date("2026-12-20")),
   16,
   "пересекающиеся отсутствия не должны вычитаться дважды",
+);
+
+const saturdayProject = {
+  id: "saturday-project",
+  name: "Проект с рабочей субботой",
+  calendar: { ...calendar, days: [0, 1, 2, 3, 4, 5] },
+  tasks: [
+    {
+      id: "saturday-task",
+      type: "task",
+      name: "Пятница и суббота",
+      a: "Анна",
+      s: date("2026-12-18"),
+      n: 2,
+      h: 8,
+      dep: [],
+    },
+  ],
+};
+context.allProjects = () => [saturdayProject];
+const saturdayEntry = context.plannedEntries(
+  "Анна",
+  date("2026-12-14"),
+  date("2026-12-20"),
+)[0];
+assert.equal(
+  saturdayEntry.hours,
+  16,
+  "плановая загрузка должна использовать рабочие дни календаря проекта",
+);
+
+const assignmentTask = {
+  id: "assignee-test",
+  type: "task",
+  a: "Анна",
+  logs: [{ id: "old-log", hours: 3 }],
+};
+const assignmentTasks = [assignmentTask];
+context.P = { absences: [], calendar: null };
+context.find = (id) => assignmentTasks.find((task) => task.id === id);
+context.change = (fn) => fn();
+context.teamState = () => ({ absences: [] });
+context.shiftTasksForAbsence = () => {};
+context.applyWhatIf("assignee-test", {
+  days: 0,
+  assignee: "Борис",
+  absenceFrom: null,
+});
+assert.equal(assignmentTask.a, "Борис", "исполнитель должен измениться");
+assert.equal(
+  assignmentTask.logs[0].assignee,
+  "Анна",
+  "старая запись журнала должна остаться за прежним исполнителем",
 );
 
 console.log("portfolio-core: ok");
