@@ -76,4 +76,23 @@ assert.equal(
 );
 assert.equal(core.dayHours(calendar(2026), date("2026-04-30"), 8), 7);
 
+let workingDays2027 = 0;
+let workingHours2027 = 0;
+for (
+  let current = date("2027-01-01");
+  current <= date("2027-12-31");
+  current++
+) {
+  if (!core.workingDay(calendar(2027), current)) continue;
+  workingDays2027++;
+  workingHours2027 += core.productionDay(calendar(2027), current)?.short
+    ? 7
+    : 8;
+}
+assert.equal(workingDays2027, 247, "в 2027 году должно быть 247 рабочих дней");
+assert.equal(workingHours2027, 1972, "в 2027 году должно быть 1 972 рабочих часа");
+assert.equal(core.workingDay(calendar(2027), date("2027-05-03")), false);
+assert.equal(core.workingDay(calendar(2027), date("2027-05-10")), false);
+assert.equal(core.workingDay(calendar(2027), date("2027-06-14")), false);
+
 console.log("calendar-core: ok");

@@ -1,4 +1,25 @@
 /* GantPro storage helpers: workspace normalization and team merge policy. */
+globalThis.salvageProjects = function salvageProjects(projects, validate) {
+  const valid = [],
+    dropped = [];
+  (Array.isArray(projects) ? projects : []).forEach((project, index) => {
+    try {
+      validate(project);
+      valid.push(project);
+    } catch (error) {
+      dropped.push({
+        index,
+        name:
+          typeof project?.name === "string" && project.name.trim()
+            ? project.name.trim().slice(0, 200)
+            : "Без названия",
+        error: error.message || "некорректные данные",
+      });
+    }
+  });
+  return { projects: valid, dropped };
+};
+
 globalThis.normalizeWorkspace = function normalizeWorkspace(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
     throw Error("Некорректные данные рабочего пространства");
@@ -18,7 +39,11 @@ globalThis.normalizeWorkspace = function normalizeWorkspace(raw) {
   return workspace;
 };
 
-globalThis.mergeTeamState = function mergeTeamState(remoteTeam, draftTeam) {
+globalThis.mergeTeamState = function mergeTeamState(
+  remoteTeam,
+  draftTeam,
+  choices = {},
+) {
   const remote =
       remoteTeam && typeof remoteTeam === "object" ? remoteTeam : {},
     draft = draftTeam && typeof draftTeam === "object" ? draftTeam : {},
@@ -30,15 +55,35 @@ globalThis.mergeTeamState = function mergeTeamState(remoteTeam, draftTeam) {
   ]) {
     if (item?.id) absences.set(item.id, copy(item));
   }
-  for (const item of [
-    ...(Array.isArray(draft.capacity) ? draft.capacity : []),
-    ...(Array.isArray(remote.capacity) ? remote.capacity : []),
-  ]) {
-    if (item?.name) capacity.set(item.name, copy(item));
+  const remoteCapacity = new Map(
+      (Array.isArray(remote.capacity) ? remote.capacity : []).map((item) => [
+        item.name,
+        item,
+      ]),
+    ),
+    draftCapacity = new Map(
+      (Array.isArray(draft.capacity) ? draft.capacity : []).map((item) => [
+        item.name,
+        item,
+      ]),
+    );
+  for (const name of new Set([
+    ...remoteCapacity.keys(),
+    ...draftCapacity.keys(),
+  ])) {
+    const remoteItem = remoteCapacity.get(name),
+      draftItem = draftCapacity.get(name),
+      chosen =
+        choices["capacity:" + name] === "draft" ? draftItem : remoteItem;
+    if (chosen) capacity.set(name, copy(chosen));
   }
   return {
     absences: [...absences.values()],
     capacity: [...capacity.values()],
-    calendar: copy(draft.calendar || remote.calendar || null),
+    calendar: copy(
+      choices.calendar === "draft"
+        ? draft.calendar
+        : remote.calendar || draft.calendar || null,
+    ),
   };
 };

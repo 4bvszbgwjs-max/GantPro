@@ -52,11 +52,19 @@ assert.equal(restoreContext.db.projects[0].name, "Предыдущий");
 
 const salvageContext = vm.createContext({
   copy: structuredClone,
-  validateWorkspace: (candidate) => {
-    if (candidate.projects[0].name === "bad") throw Error("bad project");
+  validateProject: (project) => {
+    if (project.name === "bad") throw Error("bad project");
   },
+  validateWorkspace: () => {},
   checkWorkspaceSchedule: () => {},
 });
+vm.runInContext(
+  fs.readFileSync(
+    path.join(__dirname, "..", "src", "storage-core.js"),
+    "utf8",
+  ),
+  salvageContext,
+);
 vm.runInContext(
   block("function salvageWorkspace(", "function archiveRecovery(") +
     "\n;globalThis.salvageWorkspace = salvageWorkspace;",
@@ -84,6 +92,7 @@ const recovered = salvageContext.salvageWorkspace({
   },
 });
 assert.equal(recovered.projects.length, 1);
+assert.equal(recovered.dropped.length, 1);
 assert.equal(
   recovered.team.absences[0].id,
   "leave1",

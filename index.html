@@ -2610,6 +2610,7 @@
       return project;
     }
     const key = "gantpro.v1",
+      lastGoodKey = key + ".lastgood",
       configKey = "gant.supabase",
       uiKey = "gant.ui.v1",
       copy = structuredClone;
@@ -2733,9 +2734,20 @@
       return count;
     }
     function absenceDaysFor(person) {
-      return allAbsences()
-        .filter((item) => item.person === person)
-        .reduce((sum, item) => sum + absenceDays(item), 0);
+      const dates = new Set();
+      for (const item of allAbsences().filter(
+        (entry) => entry.person === person,
+      ))
+        for (let date = item.from; date <= item.to; date++)
+          if (working(date)) dates.add(date);
+      return dates.size;
+    }
+    function hasWorkingOverlap(task, item) {
+      const from = Math.max(task.s, item.from),
+        to = Math.min(end(task), item.to);
+      for (let date = from; date <= to; date++)
+        if (working(date)) return true;
+      return false;
     }
     function nextAvailableDay(person, date) {
       while (!working(date) || absenceOn(person, date)) date++;
@@ -2746,9 +2758,7 @@
       let shifted = 0;
       for (const task of leaves)
         if (
-          task.a === item.person &&
-          task.s <= item.to &&
-          end(task) >= item.from
+          task.a === item.person && hasWorkingOverlap(task, item)
         ) {
           task.requested = start;
           shifted++;
@@ -2759,9 +2769,7 @@
       if (!task.a || task.type === "group") return [];
       return allAbsences().filter(
         (item) =>
-          item.person === task.a &&
-          task.s <= item.to &&
-          end(task) >= item.from,
+          item.person === task.a && hasWorkingOverlap(task, item),
       );
     }
     function teamState() {
@@ -2951,6 +2959,9 @@
           planned: dayLoad(person, date),
           available: dayAvailability(person, date),
         });
+      const dayOverloaded = days.some(
+        (item) => item.planned > item.available + 0.01,
+      );
       return {
         person,
         start,
@@ -2959,7 +2970,7 @@
         planned,
         available,
         days,
-        overloaded: planned > available + 0.01,
+        overloaded: dayOverloaded || planned > available + 0.01,
         free: Math.max(0, available - planned),
       };
     }
@@ -3561,7 +3572,11 @@
       if (chip) chip.outerHTML = saveChipHTML();
     }
     function saveChipClick() {
-      if (session) account();
+      if (session) {
+        if (syncState === "error" || syncState === "local") return sync();
+        if (conflict) return compareVersions();
+        return account();
+      }
       else if (localStorageReadOnly || localLoadWarning) exportsMenu();
       else cloud();
     }
@@ -3571,7 +3586,13 @@
       if (session) {
         if (conflict) {
           cls = "err";
-          text = "Конфликт · сравнить";
+          text = "Конфликт версий · Сравнить";
+        } else if (syncState === "error") {
+          cls = "err";
+          text = "Ошибка сохранения · Повторить";
+        } else if (syncState === "local") {
+          cls = "warn";
+          text = "Сохранено локально · Повторить";
         } else if (saving || dirty) {
           cls = "warn";
           text = "Сохранение…";
@@ -4562,6 +4583,20 @@
               number(load.planned - load.available) +
               " ч.</p>"
             : "") +
+          "<h3>По дням</h3>" +
+          simpleTable(
+            ["День", "Доступно", "Назначено", "Статус"],
+            load.days.map((item) => [
+              short(item.date),
+              number(item.available) + " ч",
+              number(item.planned) + " ч",
+              item.planned > item.available + 0.01
+                ? '<span class="load-over">Перегрузка</span>'
+                : item.planned
+                  ? "В норме"
+                  : "—",
+            ]),
+          ) +
           (taskRows.length
             ? simpleTable(["Задача", "Проект", "Период", "Часы"], taskRows)
             : '<p class="muted">На эту неделю задач нет.</p>') +
@@ -5213,6 +5248,20 @@
             )
               throw Error("Проверьте даты отсутствия");
             if (from > to) throw Error("Дата начала позже даты окончания");
+            const overlaps = allAbsences().filter(
+              (entry) =>
+                entry.person === fields.person &&
+                entry.id !== current?.id &&
+                entry.from <= to &&
+                entry.to >= from,
+            );
+            if (
+              overlaps.length &&
+              !confirm(
+                "У сотрудника уже есть пересекающееся отсутствие. Добавить ещё одно?",
+              )
+            )
+              return;
             const item = {
               id: current?.id || uid(),
               person: fields.person,
@@ -5287,6 +5336,9 @@
     function logTime(id) {
       if (id == null && ui.drawer && !ui.drawer.id)
         return alert("Сначала сохраните задачу.");
+      const target = id != null ? find(id) : find(ui.drawer?.id);
+      if (target && target.type !== "task")
+        return alert("Вехи и этапы не учитывают рабочее время. Выберите обычную задачу.");
       const tasks = leaves.filter((task) => task.type === "task");
       if (!tasks.length) return alert("Сначала добавьте задачу.");
       modal(
@@ -6579,6 +6631,11 @@
         seen.add(project.id);
       }
     }
+    function validateForSave(workspace = db) {
+      const normalized = normalizeWorkspace(workspace);
+      checkWorkspaceSchedule(normalized);
+      return normalized;
+    }
     function importProject(p) {
       validateProject(p);
       if (db.projects.some((project) => project.id === p.id)) p.id = uid();
@@ -6625,13 +6682,15 @@
       saving = false,
       conflict = false,
       syncText = "",
+      syncState = "saved",
       lastSyncedAt = null,
       timer,
       refresh;
     const label = () =>
       session ? syncText : localLoadWarning || "Хранение в браузере";
-    function report(text) {
+    function report(text, state) {
       syncText = text;
+      if (state) syncState = state;
       updateChip();
     }
     function cloud() {
@@ -6942,11 +7001,13 @@
                   return (
                     "<li>" +
                     esc(item.name) +
-                    ": " +
+                    '<select name="capacity:' +
+                    esc(item.name) +
+                    '"><option value="remote">Сервер: ' +
                     (item.remote == null ? "—" : item.remote + " ч") +
-                    " → " +
+                    '</option><option value="draft" selected>Черновик: ' +
                     (item.draft == null ? "—" : item.draft + " ч") +
-                    "</li>"
+                    "</option></select></li>"
                   );
                 if (item.kind === "absence")
                   return (
@@ -6961,7 +7022,11 @@
                         : " изменено") +
                     "</li>"
                   );
-                return "<li>Календарь команды отличается</li>";
+                return (
+                  '<li>Календарь команды: <select name="calendar">' +
+                  '<option value="remote">Сервер</option>' +
+                  '<option value="draft" selected>Черновик</option></select></li>'
+                );
               })
               .join("") +
             "</ul></div>"
@@ -6975,13 +7040,13 @@
             "</div>" +
             teamDiffHtml +
             "<small class=wide>Обе версии можно сохранить. Проекты из черновика добавятся отдельными копиями.</small>",
-          () => {
+          (fields) => {
             const old = db,
               oldRevision = revision,
               oldConflict = conflict;
             try {
               db = copy(remote || { i: 0, projects: [] });
-              db.team = mergeTeamState(remote?.team, draft.team);
+              db.team = mergeTeamState(remote?.team, draft.team, fields);
               db.i = db.projects.length;
               db.projects.push(
                 ...draft.projects.map((project) => ({
@@ -7017,14 +7082,18 @@
     function persist() {
       if (!session) {
         if (localStorageReadOnly) throw Error(localLoadWarning);
-        return localStorage.setItem(key, JSON.stringify(db));
+        const raw = JSON.stringify(validateForSave(db));
+        localStorage.setItem(key, raw);
+        localStorage.setItem(lastGoodKey, raw);
+        return;
       }
+      validateForSave(db);
       writeDraft();
       dirty = true;
       clearTimeout(timer);
       clearTimeout(retry);
       if (!conflict) {
-        report("Supabase · Сохранение…");
+        report("Supabase · Сохранение…", "saving");
         timer = setTimeout(sync, 550);
       }
     }
@@ -7034,6 +7103,7 @@
       clearTimeout(retry);
       saving = true;
       try {
+        validateForSave(db);
         if (pendingVersion) {
           const [current] = await api(
             endpoint + "?select=version",
@@ -7062,6 +7132,10 @@
         }
         revision = version;
         pendingVersion = null;
+        syncState = "saved";
+        try {
+          localStorage.setItem(lastGoodKey, JSON.stringify(db));
+        } catch {}
         retrySeconds = 2;
         if (dirty) writeDraft();
         else {
@@ -7076,7 +7150,10 @@
         report(
           conflict
             ? "Конфликт версий · Откройте облако"
-            : "Ошибка сохранения · Откройте облако",
+            : networkError(e)
+              ? "Сохранено локально · Повторить"
+              : "Ошибка сохранения · Откройте облако",
+          conflict ? "conflict" : networkError(e) ? "local" : "error",
         );
         if (!conflict && networkError(e)) {
           retry = setTimeout(sync, retrySeconds * 1000);
@@ -7088,7 +7165,7 @@
       if (dirty) sync();
       else {
         lastSyncedAt = Date.now();
-        report("Supabase · Сохранено");
+        report("Supabase · Сохранено", "saved");
       }
     }
     function account() {
@@ -7962,6 +8039,14 @@
       if (x.type === "group")
         return (
           html +
+          panelPicker(
+            "Тип",
+            "type",
+            opt("task", "Задача", x.type) +
+              opt("mile", "Веха", x.type) +
+              opt("group", "Этап", x.type),
+            attrs("type"),
+          ) +
           (draft
             ? ""
             : panelPicker(
@@ -8220,9 +8305,11 @@
               .join("") +
             "</div>"
           : '<p class="muted">Записей пока нет.</p>') +
-        '<button type="button" class="btn" onclick="logTime(\'' +
-        x.id +
-        "')\">Записать время</button>"
+        (x.type === "task"
+          ? '<button type="button" class="btn" onclick="logTime(\'' +
+            x.id +
+            "')\">Записать время</button>"
+          : '<p class="muted">Для вех и этапов запись времени недоступна.</p>')
       );
     }
     let columnsDraft = null;
@@ -8370,16 +8457,12 @@
     }
     function salvageWorkspace(saved) {
       if (!saved || !Array.isArray(saved.projects)) return null;
-      const projects = [];
-      for (const project of saved.projects) {
-        try {
-          const candidate = { i: 0, projects: [project] };
-          validateWorkspace(candidate);
-          checkWorkspaceSchedule(candidate);
-          projects.push(project);
-        } catch {}
-      }
-      if (!projects.length) return null;
+      const result = salvageProjects(saved.projects, (project) => {
+        validateProject(project);
+        checkWorkspaceSchedule({ i: 0, projects: [project] });
+      });
+      if (!result.projects.length) return null;
+      const projects = result.projects;
       const i = Number.isInteger(saved.i)
         ? Math.min(projects.length - 1, Math.max(0, saved.i))
         : 0;
@@ -8399,7 +8482,21 @@
           team = candidate.team;
         } catch {}
       }
-      return team ? { i, projects, team } : { i, projects };
+      return {
+        i,
+        projects,
+        ...(team ? { team } : {}),
+        dropped: result.dropped,
+      };
+    }
+    function loadLastGood() {
+      try {
+        const raw = localStorage.getItem(lastGoodKey);
+        if (!raw) return null;
+        return validateForSave(JSON.parse(raw));
+      } catch {
+        return null;
+      }
     }
     function archiveRecovery(raw) {
       recoveryRaw = raw;
@@ -8416,26 +8513,33 @@
       try {
         raw = localStorage.getItem(key);
         if (!raw) return;
-        const saved = normalizeWorkspace(JSON.parse(raw));
-        try {
-          validateWorkspace(saved);
-          checkWorkspaceSchedule(saved);
-          db = saved;
-          hadLocalData = true;
-          return;
-        } catch (error) {
-          const recovered = salvageWorkspace(saved);
-          if (!recovered) throw error;
-          db = recovered;
-          hadLocalData = true;
-          if (!archiveRecovery(raw)) localStorageReadOnly = true;
-          localLoadWarning =
-            "Часть локальных данных повреждена; уцелевшие проекты загружены." +
-            (localStorageReadOnly
-              ? " Запись в браузер отключена, чтобы сохранить исходные данные."
-              : " Исходные данные сохранены для скачивания в меню «Экспорт».");
-        }
+        const recovered = salvageWorkspace(JSON.parse(raw));
+        if (!recovered) throw Error("Нет ни одного корректного проекта");
+        db = normalizeWorkspace(recovered);
+        hadLocalData = true;
+        if (!recovered.dropped.length) return;
+        if (!archiveRecovery(raw)) localStorageReadOnly = true;
+        const names = recovered.dropped
+          .map((item) => item.name)
+          .slice(0, 5)
+          .join(", ");
+        localLoadWarning =
+          "Повреждённые проекты исключены (" +
+          names +
+          (recovered.dropped.length > 5 ? "…" : "") +
+          "); остальные загружены." +
+          (localStorageReadOnly
+            ? " Запись в браузер отключена, чтобы сохранить исходные данные."
+            : " Исходные данные сохранены для скачивания в меню «Экспорт».");
       } catch (error) {
+        const lastGood = loadLastGood();
+        if (lastGood) {
+          db = lastGood;
+          hadLocalData = true;
+          localLoadWarning =
+            "Основные локальные данные повреждены. Загружена последняя корректная копия.";
+          return;
+        }
         if (raw && !archiveRecovery(raw)) localStorageReadOnly = true;
         localLoadWarning =
           "Не удалось открыть локальные проекты. " +
