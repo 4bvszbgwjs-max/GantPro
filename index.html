@@ -3026,7 +3026,7 @@
       for (const project of allProjects()) {
         for (const task of project.tasks || []) {
           if (
-            task.type === "group" ||
+            task.type !== "task" ||
             task.a !== person ||
             (exclude &&
               exclude.projectId === project.id &&
@@ -3481,7 +3481,11 @@
       try {
         fn();
         calc();
-        if (old.i === db.i && old.projects.length === db.projects.length)
+        if (
+          old.i === db.i &&
+          old.projects.length === db.projects.length &&
+          old.projects[old.i]?.id === db.projects[db.i]?.id
+        )
           remember(P, old.projects[old.i]);
         persist();
       } catch (e) {
@@ -6532,6 +6536,30 @@
         }
       }
     }
+    function mergeTeamState(remoteTeam, draftTeam) {
+      const remote =
+          remoteTeam && typeof remoteTeam === "object" ? remoteTeam : {},
+        draft = draftTeam && typeof draftTeam === "object" ? draftTeam : {},
+        absences = new Map(),
+        capacity = new Map();
+      for (const item of [
+        ...(Array.isArray(remote.absences) ? remote.absences : []),
+        ...(Array.isArray(draft.absences) ? draft.absences : []),
+      ]) {
+        if (item?.id) absences.set(item.id, copy(item));
+      }
+      for (const item of [
+        ...(Array.isArray(remote.capacity) ? remote.capacity : []),
+        ...(Array.isArray(draft.capacity) ? draft.capacity : []),
+      ]) {
+        if (item?.name) capacity.set(item.name, copy(item));
+      }
+      return {
+        absences: [...absences.values()],
+        capacity: [...capacity.values()],
+        calendar: copy(draft.calendar || remote.calendar || null),
+      };
+    }
     function validateTeam(team) {
       if (!team || typeof team !== "object" || Array.isArray(team))
         throw Error("Некорректные данные команды рабочего пространства");
@@ -6944,6 +6972,7 @@
               oldConflict = conflict;
             try {
               db = copy(remote || { i: 0, projects: [] });
+              db.team = mergeTeamState(remote?.team, draft.team);
               db.i = db.projects.length;
               db.projects.push(
                 ...draft.projects.map((project) => ({

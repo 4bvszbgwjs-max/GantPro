@@ -129,6 +129,31 @@ assert.equal(
   "плановая загрузка должна использовать рабочие дни календаря проекта",
 );
 
+const milestoneProject = {
+  id: "milestone-project",
+  name: "Проект с вехой",
+  calendar,
+  tasks: [
+    {
+      id: "milestone",
+      type: "mile",
+      name: "Контрольная точка",
+      a: "Анна",
+      s: date("2026-12-18"),
+      n: 0,
+      h: 8,
+      dep: [],
+    },
+  ],
+};
+context.allProjects = () => [milestoneProject];
+assert.equal(
+  context.plannedEntries("Анна", date("2026-12-14"), date("2026-12-20"))
+    .length,
+  0,
+  "веха не должна создавать часы в плановой загрузке",
+);
+
 const assignmentTask = {
   id: "assignee-test",
   type: "task",

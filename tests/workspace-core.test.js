@@ -89,6 +89,11 @@ context.confirm = () => true;
 context.clearFilter = () => {};
 context.change = (fn) => fn();
 vm.runInContext(
+  block("function mergeTeamState(", "function validateTeam(") +
+    "\n;globalThis.mergeTeamState = mergeTeamState;",
+  context,
+);
+vm.runInContext(
   block("function workspacePayload(", "function downloadWorkspace(") +
     "\n;globalThis.workspacePayload = workspacePayload;",
   context,
@@ -109,6 +114,70 @@ assert.equal(
   context.db.projects[0].name,
   "Проект",
   "экспорт должен быть независимой копией",
+);
+
+const remoteCalendar = {
+  days: [1, 2, 3, 4, 5],
+  exceptions: [],
+  workdays: [],
+  production: { region: "RU", years: [2026] },
+  autoShift: false,
+};
+const mergedTeam = context.mergeTeamState(
+  {
+    absences: [
+      {
+        id: "remoteleave",
+        person: "Анна",
+        from: 20800,
+        to: 20801,
+        type: "Отпуск",
+        note: "сервер",
+      },
+    ],
+    capacity: [
+      { name: "Анна", hours: 8 },
+      { name: "Борис", hours: 6 },
+    ],
+    calendar: remoteCalendar,
+  },
+  {
+    absences: [
+      {
+        id: "draftleave",
+        person: "Анна",
+        from: 20808,
+        to: 20809,
+        type: "Отпуск",
+        note: "черновик",
+      },
+    ],
+    capacity: [{ name: "Анна", hours: 5 }],
+    calendar: null,
+  },
+);
+assert.equal(
+  mergedTeam.absences
+    .map((item) => item.id)
+    .sort()
+    .join(","),
+  "draftleave,remoteleave",
+  "при сохранении обеих версий отпуска из черновика и сервера должны остаться",
+);
+assert.equal(
+  mergedTeam.capacity.find((item) => item.name === "Анна").hours,
+  5,
+  "норма из черновика должна сохраниться",
+);
+assert.equal(
+  mergedTeam.capacity.find((item) => item.name === "Борис").hours,
+  6,
+  "норма, которая есть только на сервере, должна сохраниться",
+);
+assert.equal(
+  JSON.stringify(mergedTeam.calendar),
+  JSON.stringify(remoteCalendar),
+  "календарь сервера не должен теряться, если в черновике его нет",
 );
 
 const imported = {
@@ -134,5 +203,43 @@ context.importWorkspace(imported);
 assert.equal(context.db.projects[0].name, "Импорт");
 assert.equal(context.db.team.capacity[0].name, "Борис");
 assert.equal(context.workspacePayload().projects[0].name, "Импорт");
+
+const historyContext = vm.createContext({
+  copy: structuredClone,
+  db: {
+    i: 0,
+    projects: [{ id: "oldproject", name: "Старый", tasks: [], history: [] }],
+  },
+  P: null,
+  undo: [],
+  redo: [],
+  dlg: { close: () => {} },
+  render: () => {},
+  persist: () => {},
+  alert: () => {},
+  calc: () => {
+    historyContext.P =
+      historyContext.db.projects[historyContext.db.i];
+  },
+  remember: (project, previous) => {
+    historyContext.remembered = [project.id, previous.id];
+  },
+});
+vm.runInContext(
+  block("function change(", "function back(") +
+    "\n;globalThis.change = change;",
+  historyContext,
+);
+historyContext.change(() => {
+  historyContext.db = {
+    i: 0,
+    projects: [{ id: "newproject", name: "Новый", tasks: [], history: [] }],
+  };
+});
+assert.equal(
+  historyContext.remembered,
+  undefined,
+  "замена проекта другим не должна добавлять старый проект в историю",
+);
 
 console.log("workspace-core: ok");
