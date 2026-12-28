@@ -19,6 +19,7 @@ function block(startText, endText) {
 const context = vm.createContext({
   console,
   structuredClone,
+  copy: structuredClone,
   today: Date.UTC(2026, 11, 18),
   importLimits: {
     projects: 500,
@@ -33,13 +34,11 @@ const context = vm.createContext({
 });
 
 vm.runInContext(
-  block("function validDate(", "function validCalendar(") +
-    "\n;globalThis.validDate = validDate;",
+  fs.readFileSync(path.join(__dirname, "..", "src", "storage-core.js"), "utf8"),
   context,
 );
 vm.runInContext(
-  block("function validCalendar(", "function validateProject(") +
-    "\n;globalThis.validCalendar = validCalendar;",
+  fs.readFileSync(path.join(__dirname, "..", "src", "workspace-core.js"), "utf8"),
   context,
 );
 vm.runInContext(
@@ -94,6 +93,28 @@ assert.throws(
   "слишком большое рабочее пространство должно отклоняться",
 );
 
+const normalized = context.normalizeWorkspace({
+  i: 99,
+  projects: [
+    {
+      id: "normalized",
+      name: "Д".repeat(300),
+      tasks: [],
+    },
+  ],
+});
+assert.equal(normalized.i, 0, "неверный индекс проекта должен исправляться");
+assert.equal(
+  normalized.projects[0].name.length,
+  200,
+  "длинное имя проекта должно нормализоваться",
+);
+assert.equal(
+  JSON.stringify(normalized.team),
+  JSON.stringify({ absences: [], capacity: [], calendar: null }),
+  "отсутствующая команда должна получать безопасные значения",
+);
+
 context.db = {
   i: 0,
   projects: [{ id: "p1", name: "Проект", tasks: [] }],
@@ -110,8 +131,8 @@ context.confirm = () => true;
 context.clearFilter = () => {};
 context.change = (fn) => fn();
 vm.runInContext(
-  block("function mergeTeamState(", "function validateTeam(") +
-    "\n;globalThis.mergeTeamState = mergeTeamState;",
+  block("function teamDiff(", "function validateTeam(") +
+    "\n;globalThis.teamDiff = teamDiff;",
   context,
 );
 vm.runInContext(
@@ -199,6 +220,45 @@ assert.equal(
   JSON.stringify(mergedTeam.calendar),
   JSON.stringify(remoteCalendar),
   "календарь сервера не должен теряться, если в черновике его нет",
+);
+const teamChanges = context.teamDiff(
+  {
+    absences: [],
+    capacity: [{ name: "Анна", hours: 6 }],
+    calendar: remoteCalendar,
+  },
+  {
+    absences: [
+      {
+        id: "draftleave",
+        person: "Анна",
+        from: 20808,
+        to: 20809,
+        type: "Отпуск",
+        note: "черновик",
+      },
+    ],
+    capacity: [{ name: "Анна", hours: 8 }],
+    calendar: null,
+  },
+);
+assert.equal(
+  teamChanges.some(
+    (item) =>
+      item.kind === "capacity" &&
+      item.name === "Анна" &&
+      item.remote === 6 &&
+      item.draft === 8,
+  ),
+  true,
+  "diff должен показывать конфликт нормы 6/8",
+);
+assert.equal(
+  teamChanges.some(
+    (item) => item.kind === "absence" && item.name === "Анна",
+  ),
+  true,
+  "diff должен показывать отпуск из черновика",
 );
 
 const imported = {

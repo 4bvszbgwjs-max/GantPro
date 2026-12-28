@@ -2482,15 +2482,13 @@
   <div id="toasts"></div>
   <dialog id="dlg"></dialog>
   <input hidden type="file" id="file" accept=".json" />
+  <script src="src/workspace-core.js"></script>
+  <script src="src/calendar-core.js"></script>
+  <script src="src/planning-core.js"></script>
+  <script src="src/ui-core.js"></script>
+  <script src="src/storage-core.js"></script>
   <script>
     const $ = (s) => document.querySelector(s),
-      esc = (s) =>
-        String(s ?? "")
-          .replaceAll("&", "&amp;")
-          .replaceAll("<", "&lt;")
-          .replaceAll(">", "&gt;")
-          .replaceAll('"', "&quot;")
-          .replaceAll("'", "&#39;"),
       day = 86400000,
       dayNumber = (value) =>
         Math.floor((+value - value.getTimezoneOffset() * 60000) / day),
@@ -2499,148 +2497,6 @@
       uid = () => Math.random().toString(36).slice(2, 10),
       now = new Date();
     let today = dayNumber(now);
-    /* CALENDAR_CORE_START */
-    const CALENDAR_CORE_DAY = 86400000;
-    const PRODUCTION_CALENDARS = {
-      2026: {
-        region: "RU",
-        source: "Постановление Правительства РФ от 24.09.2025 № 1466",
-        holidays: [
-          "2026-01-01",
-          "2026-01-02",
-          "2026-01-03",
-          "2026-01-04",
-          "2026-01-05",
-          "2026-01-06",
-          "2026-01-07",
-          "2026-01-08",
-          "2026-02-23",
-          "2026-03-08",
-          "2026-03-09",
-          "2026-05-01",
-          "2026-05-09",
-          "2026-05-11",
-          "2026-06-12",
-          "2026-11-04",
-        ],
-        transfers: [
-          { from: "2026-01-03", to: "2026-01-09" },
-          { from: "2026-01-04", to: "2026-12-31" },
-        ],
-        workdays: [],
-        shortDays: ["2026-04-30", "2026-05-08", "2026-06-11", "2026-11-03"],
-      },
-      2027: {
-        region: "RU",
-        source: "Постановление Правительства РФ от 17.09.2026 № 1187",
-        holidays: [
-          "2027-01-01",
-          "2027-01-02",
-          "2027-01-03",
-          "2027-01-04",
-          "2027-01-05",
-          "2027-01-06",
-          "2027-01-07",
-          "2027-01-08",
-          "2027-02-23",
-          "2027-03-08",
-          "2027-05-01",
-          "2027-05-09",
-          "2027-06-12",
-          "2027-11-04",
-        ],
-        transfers: [
-          { from: "2027-01-02", to: "2027-11-05" },
-          { from: "2027-01-03", to: "2027-12-31" },
-          { from: "2027-02-20", to: "2027-02-22" },
-        ],
-        workdays: ["2027-02-20"],
-        shortDays: ["2027-02-20", "2027-04-30", "2027-06-11", "2027-11-03"],
-      },
-    };
-    const calendarCore = (() => {
-      const dateKey = (date) =>
-        new Date(date * CALENDAR_CORE_DAY).toISOString().slice(0, 10);
-      const dateYear = (date) =>
-        new Date(date * CALENDAR_CORE_DAY).getUTCFullYear();
-      const weekday = (date) =>
-        new Date(date * CALENDAR_CORE_DAY).getUTCDay();
-      const normalDays = (calendar) =>
-        Array.isArray(calendar?.days) && calendar.days.length
-          ? calendar.days
-          : [1, 2, 3, 4, 5];
-      function productionData(calendar, date) {
-        const production = calendar?.production;
-        if (!production) return null;
-        const years = Array.isArray(production.years)
-          ? production.years
-          : [2026, 2027];
-        const year = dateYear(date);
-        return years.includes(year) ? PRODUCTION_CALENDARS[year] || null : null;
-      }
-      function productionDay(calendar, date) {
-        const data = productionData(calendar, date);
-        if (!data) return null;
-        const key = dateKey(date);
-        const transfer = data.transfers.find((item) => item.to === key);
-        return {
-          holiday: data.holidays.includes(key),
-          transfer: !!transfer,
-          transferFrom: transfer?.from || "",
-          workday: data.workdays.includes(key),
-          short: data.shortDays.includes(key),
-          source: data.source,
-          region: data.region,
-          date: key,
-        };
-      }
-      function workingDay(calendar, date) {
-        if (!calendar) return true;
-        if ((calendar.workdays || []).includes(date)) return true;
-        if ((calendar.exceptions || []).includes(date)) return false;
-        const production = productionDay(calendar, date);
-        if (production?.holiday || production?.transfer) return false;
-        if (production?.workday) return true;
-        return normalDays(calendar).includes(weekday(date));
-      }
-      function calendarKind(calendar, date) {
-        if (!calendar) return "";
-        if ((calendar.workdays || []).includes(date)) return "manual-work";
-        if ((calendar.exceptions || []).includes(date)) return "manual-off";
-        const production = productionDay(calendar, date);
-        if (production?.holiday) return "holiday";
-        if (production?.transfer) return "transfer";
-        if (production?.workday)
-          return production.short ? "short-work" : "work";
-        if (!normalDays(calendar).includes(weekday(date))) return "weekend";
-        return production?.short ? "short" : "work";
-      }
-      function absenceOn(absences, person, date) {
-        return (
-          (absences || []).find(
-            (item) =>
-              item.person === person &&
-              date >= item.from &&
-              date <= item.to,
-          ) || null
-        );
-      }
-      function absencesOn(absences, date) {
-        return (absences || []).filter(
-          (item) => date >= item.from && date <= item.to,
-        );
-      }
-      return {
-        productionDay,
-        workingDay,
-        calendarKind,
-        absenceOn,
-        absencesOn,
-        dateKey,
-        dateYear,
-      };
-    })();
-    /* CALENDAR_CORE_END */
     function refreshToday() {
       const next = dayNumber(new Date());
       if (next !== today) today = next;
@@ -2987,9 +2843,6 @@
         ),
       };
     }
-    function projectTaskEnd(task, project = P) {
-      return workDateIn(project?.calendar, task.s, Math.max(0, task.n - 1));
-    }
     function projectDeadline(project, task) {
       return Number.isFinite(task.deadline)
         ? task.deadline
@@ -3013,12 +2866,6 @@
     }
     function weekDates(start) {
       return Array.from({ length: 7 }, (_, index) => start + index);
-    }
-    function workingDaysBetweenIn(calendar, from, to) {
-      let count = 0;
-      for (let date = from; date <= to; date++)
-        if (calendarCore.workingDay(calendar, date)) count++;
-      return count;
     }
     function workingDaysBetween(from, to) {
       return workingDaysBetweenIn(teamCalendar(), from, to);
@@ -3070,17 +2917,40 @@
         if (!calendarCore.workingDay(calendar, date)) continue;
         if (absences.some((item) => date >= item.from && date <= item.to))
           continue;
-        available += calendarCore.productionDay(calendar, date)?.short
-          ? Math.max(0, capacity - 1)
-          : capacity;
+        available += calendarCore.dayHours(calendar, date, capacity);
       }
       return available;
+    }
+    function dayAvailability(person, date) {
+      const calendar = teamCalendar();
+      if (!calendarCore.workingDay(calendar, date)) return 0;
+      if (
+        allAbsences().some(
+          (item) =>
+            item.person === person && date >= item.from && date <= item.to,
+        )
+      )
+        return 0;
+      return calendarCore.dayHours(calendar, date, teamCapacity(person));
+    }
+    function dayLoad(person, date, exclude) {
+      return plannedEntries(person, date, date, exclude).reduce(
+        (sum, entry) => sum + entry.hours,
+        0,
+      );
     }
     function weekLoad(person, start) {
       const finish = start + 6,
         entries = plannedEntries(person, start, finish),
         planned = entries.reduce((sum, entry) => sum + entry.hours, 0),
-        available = availableHours(person, start, finish);
+        available = availableHours(person, start, finish),
+        days = [];
+      for (let date = start; date <= finish; date++)
+        days.push({
+          date,
+          planned: dayLoad(person, date),
+          available: dayAvailability(person, date),
+        });
       return {
         person,
         start,
@@ -3088,6 +2958,7 @@
         entries,
         planned,
         available,
+        days,
         overloaded: planned > available + 0.01,
         free: Math.max(0, available - planned),
       };
@@ -3184,19 +3055,6 @@
       return Array.from({ length: Math.max(1, count) }, (_, index) =>
         start + index * 7,
       );
-    }
-    function workDateIn(calendar, date, offset = 0) {
-      if (!Number.isSafeInteger(date) || !Number.isSafeInteger(offset))
-        throw Error("Некорректная дата или длительность");
-      if (!calendar) return date + offset;
-      const direction = offset < 0 ? -1 : 1;
-      while (!calendarCore.workingDay(calendar, date)) date += direction;
-      for (let count = Math.abs(offset); count; count--) {
-        do {
-          date += direction;
-        } while (!calendarCore.workingDay(calendar, date));
-      }
-      return date;
     }
     function workDate(date, offset = 0) {
       return workDateIn(P.calendar, date, offset);
@@ -3719,7 +3577,15 @@
           text = "Сохранение…";
         } else {
           cls = "ok";
-          text = syncText || "Supabase · Сохранено";
+          text =
+            syncText ||
+            (lastSyncedAt
+              ? "Supabase · Сохранено в " +
+                new Date(lastSyncedAt).toLocaleTimeString("ru", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "Supabase · Сохранено");
         }
       } else if (localLoadWarning || localStorageReadOnly) {
         cls = "err";
@@ -6299,7 +6165,7 @@
       );
     }
     function importWorkspace(workspace) {
-      validateWorkspace(workspace);
+      workspace = normalizeWorkspace(workspace);
       const count = workspace.projects.length;
       if (
         !confirm(
@@ -6349,33 +6215,6 @@
         file.value = "";
       }
     };
-    function validDate(value) {
-      return Number.isSafeInteger(value) && Math.abs(value - today) <= 36500;
-    }
-    function validCalendar(calendar) {
-      if (!calendar) return true;
-      return (
-        Array.isArray(calendar.days) &&
-        calendar.days.length &&
-        calendar.days.every(
-          (day) => Number.isSafeInteger(day) && day >= 0 && day <= 6,
-        ) &&
-        Array.isArray(calendar.exceptions) &&
-        calendar.exceptions.every(validDate) &&
-        (calendar.workdays == null ||
-          (Array.isArray(calendar.workdays) &&
-            calendar.workdays.every(validDate))) &&
-        (calendar.production == null ||
-          (typeof calendar.production === "object" &&
-            typeof calendar.production.region === "string" &&
-            Array.isArray(calendar.production.years) &&
-            calendar.production.years.every(
-              (year) => year === 2026 || year === 2027,
-            ))) &&
-        (calendar.autoShift == null ||
-          typeof calendar.autoShift === "boolean")
-      );
-    }
     const importLimits = Object.freeze({
       projects: 500,
       tasks: 5000,
@@ -6587,29 +6426,91 @@
         }
       }
     }
-    function mergeTeamState(remoteTeam, draftTeam) {
+    function teamDiff(remoteTeam, draftTeam) {
       const remote =
           remoteTeam && typeof remoteTeam === "object" ? remoteTeam : {},
         draft = draftTeam && typeof draftTeam === "object" ? draftTeam : {},
-        absences = new Map(),
-        capacity = new Map();
-      for (const item of [
-        ...(Array.isArray(draft.absences) ? draft.absences : []),
-        ...(Array.isArray(remote.absences) ? remote.absences : []),
-      ]) {
-        if (item?.id) absences.set(item.id, copy(item));
+        changes = [],
+        remoteAbsences = new Map(
+          (remote.absences || []).map((item) => [item.id, item]),
+        ),
+        draftAbsences = new Map(
+          (draft.absences || []).map((item) => [item.id, item]),
+        );
+      for (const [id, item] of remoteAbsences) {
+        if (!draftAbsences.has(id))
+          changes.push({
+            kind: "absence",
+            status: "removed",
+            name: item.person,
+            remote: item,
+            draft: null,
+          });
+        else if (
+          JSON.stringify(item) !== JSON.stringify(draftAbsences.get(id))
+        )
+          changes.push({
+            kind: "absence",
+            status: "changed",
+            name: item.person,
+            remote: item,
+            draft: draftAbsences.get(id),
+          });
       }
-      for (const item of [
-        ...(Array.isArray(draft.capacity) ? draft.capacity : []),
-        ...(Array.isArray(remote.capacity) ? remote.capacity : []),
-      ]) {
-        if (item?.name) capacity.set(item.name, copy(item));
+      for (const [id, item] of draftAbsences) {
+        if (!remoteAbsences.has(id))
+          changes.push({
+            kind: "absence",
+            status: "added",
+            name: item.person,
+            remote: null,
+            draft: item,
+          });
       }
-      return {
-        absences: [...absences.values()],
-        capacity: [...capacity.values()],
-        calendar: copy(draft.calendar || remote.calendar || null),
-      };
+      const remoteCapacity = new Map(
+          (remote.capacity || []).map((item) => [item.name, item]),
+        ),
+        draftCapacity = new Map(
+          (draft.capacity || []).map((item) => [item.name, item]),
+        );
+      for (const [name, item] of remoteCapacity) {
+        const draftItem = draftCapacity.get(name);
+        if (!draftItem)
+          changes.push({
+            kind: "capacity",
+            status: "removed",
+            name,
+            remote: item.hours,
+            draft: null,
+          });
+        else if (item.hours !== draftItem.hours)
+          changes.push({
+            kind: "capacity",
+            status: "changed",
+            name,
+            remote: item.hours,
+            draft: draftItem.hours,
+          });
+      }
+      for (const [name, item] of draftCapacity) {
+        if (!remoteCapacity.has(name))
+          changes.push({
+            kind: "capacity",
+            status: "added",
+            name,
+            remote: null,
+            draft: item.hours,
+          });
+      }
+      if (JSON.stringify(remote.calendar) !== JSON.stringify(draft.calendar))
+        changes.push({
+          kind: "calendar",
+          status: "changed",
+          name: "Календарь",
+          remote: remote.calendar || null,
+          draft: draft.calendar || null,
+        });
+      return changes;
     }
     function validateTeam(team) {
       if (!team || typeof team !== "object" || Array.isArray(team))
@@ -6724,6 +6625,7 @@
       saving = false,
       conflict = false,
       syncText = "",
+      lastSyncedAt = null,
       timer,
       refresh;
     const label = () =>
@@ -6875,11 +6777,12 @@
           undefined,
           auth.access_token,
         );
-        let next = row?.workspace || {
-          i: 0,
-          projects: [{ name: "Новый проект", tasks: [] }],
-        };
-        validateWorkspace(next);
+        let next = normalizeWorkspace(
+          row?.workspace || {
+            i: 0,
+            projects: [{ name: "Новый проект", tasks: [] }],
+          },
+        );
         checkWorkspaceSchedule(next);
         if (!submit.isConnected || !dlg.open) return;
         localDB = db;
@@ -6964,7 +6867,7 @@
           try {
             const raw = localStorage.getItem(key),
               draft = JSON.parse(raw);
-            validateWorkspace(draft.workspace);
+            draft.workspace = normalizeWorkspace(draft.workspace);
             return [{ ...draft, key, raw }];
           } catch {
             return [];
@@ -6990,7 +6893,7 @@
       if (!draftMatches(draft)) return compareVersions(draft.workspace, draft);
       const old = db;
       try {
-        db = copy(draft.workspace);
+        db = normalizeWorkspace(draft.workspace);
         calc();
         persist();
       } catch (error) {
@@ -7012,11 +6915,10 @@
           current.access_token,
         );
         if (session !== current) return;
-        const remote = row?.workspace;
-        if (remote) {
-          validateWorkspace(remote);
-          checkWorkspaceSchedule(remote);
-        }
+        const remote = row?.workspace
+          ? normalizeWorkspace(row.workspace)
+          : row?.workspace;
+        if (remote) checkWorkspaceSchedule(remote);
         const summary = (workspace) =>
           "<ul>" +
           (workspace?.projects || [])
@@ -7030,6 +6932,40 @@
             )
             .join("") +
           "</ul>";
+        const teamChanges = teamDiff(remote?.team, draft.team);
+        const teamDiffHtml = teamChanges.length
+          ? "<div class=wide><b>Команда:</b><ul>" +
+            teamChanges
+              .slice(0, 12)
+              .map((item) => {
+                if (item.kind === "capacity")
+                  return (
+                    "<li>" +
+                    esc(item.name) +
+                    ": " +
+                    (item.remote == null ? "—" : item.remote + " ч") +
+                    " → " +
+                    (item.draft == null ? "—" : item.draft + " ч") +
+                    "</li>"
+                  );
+                if (item.kind === "absence")
+                  return (
+                    "<li>" +
+                    esc(item.name) +
+                    ": " +
+                    esc(item.remote?.type || item.draft?.type || "отсутствие") +
+                    (item.status === "added"
+                      ? " добавлено"
+                      : item.status === "removed"
+                        ? " удалено"
+                        : " изменено") +
+                    "</li>"
+                  );
+                return "<li>Календарь команды отличается</li>";
+              })
+              .join("") +
+            "</ul></div>"
+          : "";
         modal(
           "Конфликт версий",
           "<div>На сервере" +
@@ -7037,6 +6973,7 @@
             "</div><div>В черновике" +
             summary(draft) +
             "</div>" +
+            teamDiffHtml +
             "<small class=wide>Обе версии можно сохранить. Проекты из черновика добавятся отдельными копиями.</small>",
           () => {
             const old = db,
@@ -7149,7 +7086,10 @@
       }
       saving = false;
       if (dirty) sync();
-      else report("Supabase · Сохранено");
+      else {
+        lastSyncedAt = Date.now();
+        report("Supabase · Сохранено");
+      }
     }
     function account() {
       modal(
@@ -7474,6 +7414,13 @@
       if (input) input.focus();
     }
     function closePanel() {
+      const draft = ui.drawer && ui.drawer.draft;
+      if (
+        draft &&
+        String(draft.name || "").trim() &&
+        !confirm("Закрыть несохранённую задачу?")
+      )
+        return;
       ui.drawer = null;
       renderPanel();
     }
@@ -7624,20 +7571,14 @@
                 const daily = Math.max(0, Number(task.h) || 0);
                 for (let date = from; date <= to; date++) {
                   if (!calendarCore.workingDay(P.calendar, date)) continue;
-                  const dayBusy = entries.reduce((sum, entry) => {
-                    if (date < entry.from || date > entry.to) return sum;
-                    if (
-                      !calendarCore.workingDay(
-                        entry.project.calendar,
-                        date,
-                      )
-                    )
-                      return sum;
-                    return sum + Math.max(0, Number(entry.task.h) || 0);
-                  }, 0);
                   if (
                     daily >
-                    availableHours(name, date, date) - dayBusy + 0.01
+                    dayAvailability(name, date) -
+                      dayLoad(name, date, {
+                        projectId: P.id,
+                        taskId: task.id,
+                      }) +
+                      0.01
                   )
                     return false;
                 }
@@ -8475,7 +8416,7 @@
       try {
         raw = localStorage.getItem(key);
         if (!raw) return;
-        const saved = JSON.parse(raw);
+        const saved = normalizeWorkspace(JSON.parse(raw));
         try {
           validateWorkspace(saved);
           checkWorkspaceSchedule(saved);

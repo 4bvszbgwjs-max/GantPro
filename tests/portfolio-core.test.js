@@ -16,28 +16,16 @@ function block(from, to) {
 const context = {};
 vm.createContext(context);
 vm.runInContext(
-  html.match(/\/\* CALENDAR_CORE_START \*\/([\s\S]*?)\/\* CALENDAR_CORE_END \*\//)[1] +
-    "\n;globalThis.calendarCore = calendarCore;",
+  fs.readFileSync("src/calendar-core.js", "utf8"),
   context,
 );
 vm.runInContext(
-  block("function workDateIn(", "function workDate(") +
-    "\n;globalThis.workDateIn = workDateIn;",
-  context,
-);
-vm.runInContext(
-  block("function projectTaskEnd(", "function projectDeadline") +
-    "\n;globalThis.projectTaskEnd = projectTaskEnd;",
+  fs.readFileSync("src/planning-core.js", "utf8"),
   context,
 );
 vm.runInContext(
   block("function availableHours(", "function weekLoad(") +
     "\n;globalThis.availableHours = availableHours;",
-  context,
-);
-vm.runInContext(
-  block("function workingDaysBetweenIn(", "function plannedEntries(") +
-    "\n;globalThis.workingDaysBetweenIn = workingDaysBetweenIn;",
   context,
 );
 vm.runInContext(
@@ -206,6 +194,8 @@ context.plannedEntries = () => [
   },
 ];
 context.availableHours = (name, from, to) => (from === to ? 8 : 16);
+context.dayAvailability = () => 8;
+context.dayLoad = (name, date) => (date === monday ? 8 : 0);
 assert.equal(
   context
     .assignmentCandidates({

@@ -1,0 +1,8 @@
+{
+  "name": "gantpro",
+  "private": true,
+  "scripts": {
+    "test": "node tests/calendar-core.test.js && node tests/portfolio-core.test.js && node tests/workspace-core.test.js && node tests/runtime-fixes.test.js",
+    "check": "node scripts/check-syntax.js"
+  }
+}

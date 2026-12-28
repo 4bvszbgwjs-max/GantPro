@@ -2,15 +2,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-const html = fs.readFileSync("index.html", "utf8");
-const match = html.match(
-  /\/\* CALENDAR_CORE_START \*\/([\s\S]*?)\/\* CALENDAR_CORE_END \*\//,
-);
-assert.ok(match, "в index.html должен быть блок CALENDAR_CORE");
+const source = fs.readFileSync("src/calendar-core.js", "utf8");
 
 const context = {};
 vm.createContext(context);
-vm.runInContext(match[1] + "\n;globalThis.calendarCore = calendarCore;", context);
+vm.runInContext(source, context);
 const core = context.calendarCore;
 assert.ok(core, "calendarCore должен быть доступен");
 
@@ -78,5 +74,6 @@ assert.equal(
   core.productionDay(calendar(2026), date("2026-06-11")).short,
   true,
 );
+assert.equal(core.dayHours(calendar(2026), date("2026-04-30"), 8), 7);
 
 console.log("calendar-core: ok");
