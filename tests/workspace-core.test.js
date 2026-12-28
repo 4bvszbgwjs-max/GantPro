@@ -20,6 +20,14 @@ const context = vm.createContext({
   console,
   structuredClone,
   today: Date.UTC(2026, 11, 18),
+  importLimits: {
+    projects: 500,
+    tasks: 5000,
+    history: 12,
+    baselines: 100,
+    logs: 1000,
+    fileBytes: 5 * 1024 * 1024,
+  },
   validateProject: () => {},
   uid: () => "p1",
 });
@@ -71,6 +79,19 @@ assert.throws(
   () => context.validateWorkspace(broken),
   /пространств/i,
   "некорректный список отсутствий должен отклоняться",
+);
+const tooManyProjects = {
+  ...structuredClone(workspace),
+  projects: Array.from({ length: 501 }, (_, index) => ({
+    id: "p" + index,
+    name: "Проект " + index,
+    tasks: [],
+  })),
+};
+assert.throws(
+  () => context.validateWorkspace(tooManyProjects),
+  /пространств/i,
+  "слишком большое рабочее пространство должно отклоняться",
 );
 
 context.db = {
