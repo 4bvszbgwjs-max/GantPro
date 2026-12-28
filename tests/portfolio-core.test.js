@@ -55,6 +55,11 @@ vm.runInContext(
     "\n;globalThis.applyWhatIf = applyWhatIf;",
   context,
 );
+vm.runInContext(
+  block("function assignmentCandidates(", "function assignmentHelper(") +
+    "\n;globalThis.assignmentCandidates = assignmentCandidates;",
+  context,
+);
 
 const calendar = {
   days: [1, 2, 3, 4, 5],
@@ -94,10 +99,16 @@ const absences = [
 context.teamCapacity = () => 8;
 context.allAbsences = () => absences;
 context.teamWorking = (day) => context.calendarCore.workingDay(calendar, day);
+context.teamCalendar = () => calendar;
 assert.equal(
   context.availableHours("Тест", date("2026-12-14"), date("2026-12-20")),
   16,
   "пересекающиеся отсутствия не должны вычитаться дважды",
+);
+assert.equal(
+  context.availableHours("Тест", date("2026-04-30"), date("2026-04-30")),
+  7,
+  "сокращённый рабочий день должен давать 7 часов при норме 8",
 );
 
 const saturdayProject = {
@@ -176,6 +187,37 @@ assert.equal(
   assignmentTask.logs[0].assignee,
   "Анна",
   "старая запись журнала должна остаться за прежним исполнителем",
+);
+
+const monday = date("2026-12-21");
+const tuesday = date("2026-12-22");
+context.P = { id: "assignment-project", calendar };
+context.allPeople = () => ["Анна"];
+context.allAbsences = () => [];
+context.end = (task) => task.s + task.n - 1;
+context.plannedEntries = () => [
+  {
+    task: { id: "busy-task", h: 8 },
+    project: { id: "busy-project", calendar },
+    from: monday,
+    to: monday,
+    hours: 8,
+    days: 1,
+  },
+];
+context.availableHours = (name, from, to) => (from === to ? 8 : 16);
+assert.equal(
+  context
+    .assignmentCandidates({
+      id: "new-task",
+      type: "task",
+      s: monday,
+      n: 2,
+      h: 4,
+    })
+    .find((item) => item.name === "Анна").fits,
+  false,
+  "занятость в понедельник должна учитываться отдельно от свободного вторника",
 );
 
 console.log("portfolio-core: ok");

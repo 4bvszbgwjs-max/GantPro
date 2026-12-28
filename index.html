@@ -2516,8 +2516,10 @@
           "2026-01-08",
           "2026-02-23",
           "2026-03-08",
+          "2026-03-09",
           "2026-05-01",
           "2026-05-09",
+          "2026-05-11",
           "2026-06-12",
           "2026-11-04",
         ],
@@ -3057,19 +3059,22 @@
       );
     }
     function availableHours(person, from, to) {
-      const capacity = teamCapacity(person);
+      const capacity = teamCapacity(person),
+        calendar = teamCalendar();
       const absences = allAbsences().filter(
         (item) =>
           item.person === person && item.from <= to && item.to >= from,
       );
-      let availableDays = 0;
+      let available = 0;
       for (let date = from; date <= to; date++) {
-        if (!teamWorking(date)) continue;
+        if (!calendarCore.workingDay(calendar, date)) continue;
         if (absences.some((item) => date >= item.from && date <= item.to))
           continue;
-        availableDays++;
+        available += calendarCore.productionDay(calendar, date)?.short
+          ? Math.max(0, capacity - 1)
+          : capacity;
       }
-      return availableDays * capacity;
+      return available;
     }
     function weekLoad(person, start) {
       const finish = start + 6,
@@ -5414,6 +5419,8 @@
       );
     }
     function logTime(id) {
+      if (id == null && ui.drawer && !ui.drawer.id)
+        return alert("Сначала сохраните задачу.");
       const tasks = leaves.filter((task) => task.type === "task");
       if (!tasks.length) return alert("Сначала добавьте задачу.");
       modal(
@@ -5847,15 +5854,24 @@
     function newProject() {
       modal(
         "Новый проект",
-        field("Название", "title", "", "text", "required", "wide"),
+        field(
+          "Название",
+          "title",
+          "",
+          "text",
+          "required maxlength=200",
+          "wide",
+        ),
         (f) => {
+          const title = String(f.title || "").trim().slice(0, 200);
+          if (!title) return alert("Укажите название проекта");
           clearFilter();
           change(
              () =>
                (db.i =
                  db.projects.push({
                    id: uid(),
-                   name: f.title.trim(),
+                   name: title,
                    tasks: [],
                  }) - 1),
           );
@@ -5867,13 +5883,24 @@
     function projects() {
       modal(
         "Проекты",
-        field("Название проекта", "title", P.name, "text", "required", "wide") +
+        field(
+          "Название проекта",
+          "title",
+          P.name,
+          "text",
+          "required maxlength=200",
+          "wide",
+        ) +
           btn("plus", "Новый проект", "newProject()", "") +
           btn("", "Создать копию", "duplicate()", "") +
           btn("", "История проекта", "projectHistory()", "") +
           btn("", "Импорт JSON", "file.click()", "") +
           btn("help", "Справка", "help()", ""),
-        (f) => change(() => (P.name = f.title)),
+        (f) => {
+          const title = String(f.title || "").trim().slice(0, 200);
+          if (!title) return alert("Укажите название проекта");
+          change(() => (P.name = title));
+        },
         btn("", "Удалить", "deleteProject()", "danger"),
       );
     }
@@ -5884,7 +5911,7 @@
             db.projects.push({
               ...copy(P),
               id: uid(),
-              name: P.name + " (копия)",
+              name: (P.name + " (копия)").slice(0, 200),
             }) - 1),
       );
     }
@@ -6360,9 +6387,10 @@
     function validateProject(p, archive = false) {
       let t = p?.tasks,
         int = Number.isSafeInteger;
+      if (typeof p?.name === "string" && p.name.length > 200)
+        p.name = p.name.slice(0, 200);
       if (
         typeof p?.name != "string" ||
-        p.name.length > 200 ||
         !validCalendar(p.calendar) ||
         (p.absences &&
           (!Array.isArray(p.absences) ||
@@ -6566,14 +6594,14 @@
         absences = new Map(),
         capacity = new Map();
       for (const item of [
-        ...(Array.isArray(remote.absences) ? remote.absences : []),
         ...(Array.isArray(draft.absences) ? draft.absences : []),
+        ...(Array.isArray(remote.absences) ? remote.absences : []),
       ]) {
         if (item?.id) absences.set(item.id, copy(item));
       }
       for (const item of [
-        ...(Array.isArray(remote.capacity) ? remote.capacity : []),
         ...(Array.isArray(draft.capacity) ? draft.capacity : []),
+        ...(Array.isArray(remote.capacity) ? remote.capacity : []),
       ]) {
         if (item?.name) capacity.set(item.name, copy(item));
       }
@@ -7102,18 +7130,17 @@
         else {
           localStorage.removeItem(draftKey());
           draftStored = false;
-          report("Supabase · Сохранено");
         }
       } catch (e) {
         if (e.status === 409) conflict = true;
         dirty = true;
         clearTimeout(timer);
+        saving = false;
         report(
           conflict
             ? "Конфликт версий · Откройте облако"
             : "Ошибка сохранения · Откройте облако",
         );
-        saving = false;
         if (!conflict && networkError(e)) {
           retry = setTimeout(sync, retrySeconds * 1000);
           retrySeconds = Math.min(60, retrySeconds * 2);
@@ -7122,6 +7149,7 @@
       }
       saving = false;
       if (dirty) sync();
+      else report("Supabase · Сохранено");
     }
     function account() {
       modal(
@@ -7437,6 +7465,8 @@
           deadline: null,
           parent: "",
           note: "",
+          dep: [],
+          relations: {},
         },
       };
       renderPanel();
@@ -7467,6 +7497,7 @@
       } else if (key === "deadline")
         d.deadline = value ? Date.parse(value) / day : null;
       else d[key] = value;
+      if (key === "type") renderPanel();
     }
     function panelSet(key, value) {
       const x = find(ui.drawer && ui.drawer.id);
@@ -7528,6 +7559,8 @@
         h: Math.min(24, Math.max(0, +d.h || 0)),
         cost: Math.max(0, +d.cost || 0),
         note: String(d.note || ""),
+        dep: Array.isArray(d.dep) ? [...new Set(d.dep)] : [],
+        relations: copy(d.relations || {}),
         status: Math.min(2, Math.max(0, +d.status || 0)),
         priority: Math.min(3, Math.max(0, +d.priority || 0)),
         deadline:
@@ -7585,7 +7618,31 @@
             available,
             free: available - busy,
             taskHours,
-            fits: !absences.length && available - busy >= taskHours - 0.01,
+            fits:
+              !absences.length &&
+              (() => {
+                const daily = Math.max(0, Number(task.h) || 0);
+                for (let date = from; date <= to; date++) {
+                  if (!calendarCore.workingDay(P.calendar, date)) continue;
+                  const dayBusy = entries.reduce((sum, entry) => {
+                    if (date < entry.from || date > entry.to) return sum;
+                    if (
+                      !calendarCore.workingDay(
+                        entry.project.calendar,
+                        date,
+                      )
+                    )
+                      return sum;
+                    return sum + Math.max(0, Number(entry.task.h) || 0);
+                  }, 0);
+                  if (
+                    daily >
+                    availableHours(name, date, date) - dayBusy + 0.01
+                  )
+                    return false;
+                }
+                return true;
+              })(),
           };
         })
         .sort(
@@ -7983,7 +8040,9 @@
         panelPicker(
           "Тип",
           "type",
-          opt("task", "Задача", x.type) + opt("mile", "Веха", x.type),
+          opt("task", "Задача", x.type) +
+            opt("mile", "Веха", x.type) +
+            (draft ? opt("group", "Этап", x.type) : ""),
           attrs("type"),
         ) +
         panelPicker(
@@ -8095,23 +8154,31 @@
       return html;
     }
     function panelLink(id, linked) {
-      const x = find(ui.drawer && ui.drawer.id);
+      const currentId = ui.drawer && ui.drawer.id,
+        x = currentId ? find(currentId) : ui.drawer && ui.drawer.draft;
       if (!x) return;
-      change(() => {
+      const mutate = () => {
+        x.dep = Array.isArray(x.dep) ? x.dep : [];
+        x.relations = x.relations || {};
         if (linked) {
           if (!x.dep.includes(id)) x.dep.push(id);
-          x.relations = x.relations || {};
           x.relations[id] = x.relations[id] || { type: "FS", lag: 0 };
         } else {
           x.dep = x.dep.filter((dep) => dep !== id);
           if (x.relations) delete x.relations[id];
         }
-      });
+      };
+      if (currentId) change(mutate);
+      else {
+        mutate();
+        renderPanel();
+      }
     }
     function panelRelation(id, field, value) {
-      const x = find(ui.drawer && ui.drawer.id);
+      const currentId = ui.drawer && ui.drawer.id,
+        x = currentId ? find(currentId) : ui.drawer && ui.drawer.draft;
       if (!x) return;
-      change(() => {
+      const mutate = () => {
         x.relations = x.relations || {};
         x.relations[id] = x.relations[id] || { type: "FS", lag: 0 };
         if (field === "lag")
@@ -8121,15 +8188,21 @@
           );
         else if (["FS", "SS", "FF", "SF"].includes(value))
           x.relations[id].type = value;
-      });
+      };
+      if (currentId) change(mutate);
+      else {
+        mutate();
+        renderPanel();
+      }
     }
     function panelLinks(x) {
       const others = leaves.filter(
         (task) => task.id !== x.id && task.type !== "group",
       );
+      const dependencies = Array.isArray(x.dep) ? x.dep : [];
       const linkedRows = others
         .map((task) => {
-          const linked = x.dep.includes(task.id),
+          const linked = dependencies.includes(task.id),
             relation = (x.relations && x.relations[task.id]) || {
               type: "FS",
               lag: 0,
@@ -8159,7 +8232,9 @@
           );
         })
         .join("");
-      const successors = T.filter((task) => task.dep.includes(x.id))
+      const successors = T.filter(
+        (task) => Array.isArray(task.dep) && task.dep.includes(x.id),
+      )
         .map((task) => btn("", task.name, "openTask('" + task.id + "')"))
         .join("");
       return (
@@ -8173,6 +8248,8 @@
       );
     }
     function panelTime(x) {
+      if (!ui.drawer || !ui.drawer.id)
+        return '<p class="muted">Сначала создайте задачу, чтобы записывать время.</p>';
       const logs = x.logs || [];
       return (
         '<div class="metrics mini"><div class="metric"><small>План</small><strong>' +

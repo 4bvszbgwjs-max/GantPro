@@ -53,4 +53,30 @@ assert.equal(core.absenceOn(absences, "Анна", date("2026-05-05")).id, "a1");
 assert.equal(core.absenceOn(absences, "Илья", date("2026-05-05")), null);
 assert.equal(core.absencesOn(absences, date("2026-05-08")).length, 1);
 
+let workingDays2026 = 0;
+let workingHours2026 = 0;
+for (
+  let current = date("2026-01-01");
+  current <= date("2026-12-31");
+  current++
+) {
+  if (!core.workingDay(calendar(2026), current)) continue;
+  workingDays2026++;
+  workingHours2026 += core.productionDay(calendar(2026), current)?.short
+    ? 7
+    : 8;
+}
+assert.equal(workingDays2026, 247, "в 2026 году должно быть 247 рабочих дней");
+assert.equal(workingHours2026, 1972, "в 2026 году должно быть 1 972 рабочих часа");
+assert.equal(core.workingDay(calendar(2026), date("2026-03-09")), false);
+assert.equal(core.workingDay(calendar(2026), date("2026-05-11")), false);
+assert.equal(
+  core.productionDay(calendar(2026), date("2026-04-30")).short,
+  true,
+);
+assert.equal(
+  core.productionDay(calendar(2026), date("2026-06-11")).short,
+  true,
+);
+
 console.log("calendar-core: ok");

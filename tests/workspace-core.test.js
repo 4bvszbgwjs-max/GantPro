@@ -157,7 +157,7 @@ const mergedTeam = context.mergeTeamState(
       },
     ],
     capacity: [
-      { name: "Анна", hours: 8 },
+      { name: "Анна", hours: 6 },
       { name: "Борис", hours: 6 },
     ],
     calendar: remoteCalendar,
@@ -187,8 +187,8 @@ assert.equal(
 );
 assert.equal(
   mergedTeam.capacity.find((item) => item.name === "Анна").hours,
-  5,
-  "норма из черновика должна сохраниться",
+  6,
+  "серверная норма не должна перезаписываться устаревшей нормой черновика",
 );
 assert.equal(
   mergedTeam.capacity.find((item) => item.name === "Борис").hours,
