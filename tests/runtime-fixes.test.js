@@ -123,6 +123,12 @@ const logoutContext = vm.createContext({
   },
   recoveryArchiveKey: () => "gantpro.v1.recovery.local",
   lastGoodAtKey: "gantpro.v1.lastgood.local.at",
+  sessionStorage: {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+  },
+  backupErrorKey: "gantpro.v1.backup.error.local",
 });
 vm.runInContext(
   block("function logout(", "window.addEventListener(") +

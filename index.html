@@ -2612,11 +2612,13 @@
     const key = "gantpro.v1",
       lastGoodKey = key + ".lastgood.local",
       lastGoodAtKey = key + ".lastgood.local.at",
-      backupErrorKey = key + ".backup.error",
+      backupErrorKey = key + ".backup.error.local",
       cloudBackupKey = (user) =>
         key + ".lastgood.cloud." + String(user?.id || user?.email || "unknown"),
       cloudBackupAtKey = (user) =>
         cloudBackupKey(user) + ".at",
+      cloudBackupErrorKey = (user) =>
+        cloudBackupKey(user) + ".error",
       configKey = "gant.supabase",
       uiKey = "gant.ui.v1",
       copy = structuredClone;
@@ -2772,7 +2774,7 @@
     }
     function nextFittingStart(calendar, person, from, duration) {
       let candidate = from;
-      while (true) {
+      for (let attempts = 0; attempts < 3650; attempts++, candidate++) {
         let date = candidate,
           left = Math.max(1, Number(duration) || 1);
         while (left) {
@@ -2785,8 +2787,8 @@
           date++;
         }
         if (!left) return candidate;
-        candidate++;
       }
+      throw Error("Не удалось найти свободный рабочий период в ближайшие 10 лет");
     }
     function shiftTasksForAbsence(item) {
       let shifted = 0;
@@ -6762,6 +6764,7 @@
       syncText = "",
       syncState = "saved",
       recoveryIncomplete = false,
+      recoveryUnrecoverable = false,
       lastSyncedAt = null,
       lastBackupAt = null,
       backupError = "",
@@ -6773,16 +6776,25 @@
     try {
       backupError = sessionStorage.getItem(backupErrorKey) || "";
     } catch {}
-    function setBackupError(message) {
+    function setBackupError(message, source = session ? "cloud" : "local") {
       backupError = message;
       try {
-        sessionStorage.setItem(backupErrorKey, message);
+        sessionStorage.setItem(
+          source === "cloud"
+            ? cloudBackupErrorKey(session?.user)
+            : backupErrorKey,
+          message,
+        );
       } catch {}
     }
-    function clearBackupError() {
+    function clearBackupError(source = session ? "cloud" : "local") {
       backupError = "";
       try {
-        sessionStorage.removeItem(backupErrorKey);
+        sessionStorage.removeItem(
+          source === "cloud"
+            ? cloudBackupErrorKey(session?.user)
+            : backupErrorKey,
+        );
       } catch {}
     }
     const label = () =>
@@ -6938,18 +6950,29 @@
         const recovered = row?.workspace
           ? salvageWorkspace(row.workspace)
           : null;
-        const backup = recovered ? null : loadCloudBackup(auth.user);
         const cloudPartial = Boolean(
           row?.workspace &&
             (!recovered ||
               recovered.dropped?.length ||
               recovered.teamDropped?.length),
         );
+        const backup =
+            !recovered || cloudPartial
+              ? loadCloudBackup(auth.user)
+              : null,
+          useBackup =
+            backup &&
+            (!recovered ||
+              confirm(
+                "Часть облачных проектов повреждена. Загрузить резервную копию целиком?",
+              ))
+              ? backup
+              : null;
         if (cloudPartial)
           archiveRecovery(JSON.stringify(row.workspace), "cloud", auth.user);
         let next = normalizeWorkspace(
-          recovered ||
-            backup || {
+          useBackup ||
+            recovered || {
             i: 0,
             projects: [{ name: "Новый проект", tasks: [] }],
           },
@@ -6958,15 +6981,20 @@
         if (!submit.isConnected || !dlg.open) return;
         localDB = db;
         session = auth;
+        backupError =
+          sessionStorage.getItem(cloudBackupErrorKey(auth.user)) || "";
         lastBackupAt =
           Number(localStorage.getItem(cloudBackupAtKey(auth.user))) || null;
         writer = crypto.randomUUID();
         revision = row?.version;
         pendingVersion = null;
         conflict = dirty = false;
-        recoveryIncomplete = Boolean(backup || cloudPartial);
+        recoveryIncomplete = Boolean(useBackup || cloudPartial);
+        recoveryUnrecoverable = Boolean(
+          row?.workspace && !useBackup && !recovered,
+        );
         syncText = recoveryIncomplete
-          ? backup
+          ? useBackup
             ? "Supabase · Восстановлено из backup · Подтвердите"
             : "Supabase · Восстановлено частично · Подтвердите"
           : row
@@ -7120,16 +7148,14 @@
               .map((item) => {
                 if (item.kind === "capacity")
                   {
-                    const remoteSelected =
-                        item.status === "removed" ? " selected" : "",
-                      draftSelected =
-                        item.status === "removed" ? "" : " selected";
+                    const remoteSelected = "",
+                      draftSelected = "";
                   return (
                     "<li>" +
                     esc(item.name) +
                     '<select name="capacity:' +
                     esc(item.name) +
-                    '"><option value="remote"' +
+                    '"><option value="" selected>— выберите —</option><option value="remote"' +
                     remoteSelected +
                     ">Сервер: " +
                     (item.remote == null ? "—" : item.remote + " ч") +
@@ -7158,12 +7184,10 @@
                     esc(item.name) +
                     ': <select name="absence:' +
                     esc(item.id) +
-                    '"><option value="remote"' +
-                    (item.status === "removed" ? " selected" : "") +
+                    '"><option value="" selected>— выберите —</option><option value="remote"' +
                     ">Сервер: " +
                     absenceLabel(item.remote) +
                     '</option><option value="draft"' +
-                    (item.status === "removed" ? "" : " selected") +
                     ">Черновик: " +
                     absenceLabel(item.draft) +
                     "</option></select></li>"
@@ -7171,6 +7195,7 @@
                   }
                 return (
                   '<li>Календарь команды: <select name="calendar">' +
+                  '<option value="" selected>— выберите —</option>' +
                   '<option value="remote">Сервер</option>' +
                   '<option value="draft">Черновик</option></select></li>'
                 );
@@ -7188,6 +7213,18 @@
             teamDiffHtml +
             "<small class=wide>Обе версии можно сохранить. Проекты из черновика добавятся отдельными копиями.</small>",
           (fields) => {
+            for (const item of teamChanges) {
+              const key =
+                item.kind === "capacity"
+                  ? "capacity:" + item.name
+                  : item.kind === "absence"
+                    ? "absence:" + item.id
+                    : "calendar";
+              if (!fields[key])
+                return alert(
+                  "Выберите серверное или локальное значение для каждого расхождения команды.",
+                );
+            }
             const old = db,
               oldRevision = revision,
               oldConflict = conflict;
@@ -7422,6 +7459,7 @@
         localStorage.getItem(recoveryArchiveKey("local")) || "";
       lastBackupAt =
         Number(localStorage.getItem(lastGoodAtKey)) || null;
+      backupError = sessionStorage.getItem(backupErrorKey) || "";
       session = null;
       pendingVersion = null;
       vault = null;
@@ -8117,7 +8155,12 @@
       );
     }
     function confirmRecovery() {
+      if (recoveryUnrecoverable)
+        return alert(
+          "В облаке не осталось ни одного корректного проекта. Импортируйте резервную копию или создайте новый проект — автоматическая запись пустого workspace запрещена.",
+        );
       recoveryIncomplete = false;
+      recoveryUnrecoverable = false;
       dirty = true;
       syncState = "saving";
       syncText = "Восстановление подтверждено · Сохранение…";
