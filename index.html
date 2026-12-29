@@ -2062,6 +2062,41 @@
     .log-row:last-child {
       border-bottom: 0;
     }
+    .effort-assignees {
+      display: grid;
+      gap: 8px;
+      margin: 6px 0 10px;
+    }
+    .effort-assignee {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 92px 64px 16px 70px 48px 30px;
+      gap: 6px;
+      align-items: center;
+    }
+    .effort-assignee input {
+      min-width: 0;
+      height: 32px;
+      padding: 0 8px;
+    }
+    .effort-assignee span {
+      color: var(--g-muted);
+      font-size: 12px;
+    }
+    .effort-metrics {
+      margin-top: 12px;
+    }
+    .effort-progress {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--g-border);
+      overflow: hidden;
+      margin: 8px 0 4px;
+    }
+    .effort-progress > div {
+      height: 100%;
+      background: var(--g-primary);
+      transition: width 0.25s ease;
+    }
     .metrics.mini {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -2485,6 +2520,7 @@
   <script src="src/workspace-core.js"></script>
   <script src="src/calendar-core.js"></script>
   <script src="src/planning-core.js"></script>
+  <script src="src/effort-core.js"></script>
   <script src="src/ui-core.js"></script>
   <script src="src/storage-core.js"></script>
   <script>
@@ -2925,6 +2961,52 @@
       const range = projectRange(project);
       return range ? range.to : null;
     }
+    function projectForecast(project) {
+      const range = projectRange(project);
+      if (!range) return null;
+      const tasks = (project.tasks || []).filter(
+          (task) => task.type !== "group",
+        ),
+        estimate = tasks.reduce(
+          (sum, task) => sum + (effortCore.estimate(task, tasks) || 0),
+          0,
+        ),
+        spent = tasks.reduce(
+          (sum, task) => sum + (effortCore.actual(task) || 0),
+          0,
+        ),
+        progressValue = tasks.length
+          ? tasks.reduce((sum, task) => sum + (Number(task.p) || 0), 0) /
+            tasks.length
+          : 0,
+        elapsed = Math.max(
+          1,
+          workingDaysBetweenIn(
+            project.calendar,
+            range.from,
+            Math.min(today, range.to),
+          ),
+        ),
+        velocity = spent > 0 ? spent / elapsed : 8,
+        remaining = Math.max(0, estimate - spent),
+        extraDays =
+          estimate > 0 && progressValue < 100
+            ? Math.ceil(remaining / Math.max(0.1, velocity))
+            : 0,
+        forecastDate = workDateIn(
+          project.calendar,
+          range.to,
+          Math.max(0, extraDays),
+        );
+      return {
+        planned: range.to,
+        forecast: forecastDate,
+        deviation: forecastDate - range.to,
+        estimate,
+        spent,
+        progress: Math.round(progressValue),
+      };
+    }
     function weekStart(date) {
       const day = new Date(date * 864e5).getUTCDay();
       return date - ((day + 6) % 7);
@@ -3173,6 +3255,16 @@
         }
         if (!Number.isSafeInteger(task.s) || Math.abs(task.s - today) > 36500)
           throw Error("Дата за пределами допустимого диапазона");
+        if (
+          Number.isFinite(task.constraintStart) &&
+          (task.pinStart || task.s < task.constraintStart)
+        )
+          task.s = task.constraintStart;
+        if (task.pinEnd && Number.isFinite(task.constraintEnd))
+          task.s = workDate(
+            task.constraintEnd,
+            -Math.max(0, Math.max(1, task.n) - 1),
+          );
         ends.set(task.id, workDate(task.s, Math.max(0, task.n - 1)));
         pending.delete(task);
         done.add(task);
@@ -3421,8 +3513,10 @@
           old.i === db.i &&
           old.projects.length === db.projects.length &&
           old.projects[old.i]?.id === db.projects[db.i]?.id
-        )
+        ) {
           remember(P, old.projects[old.i]);
+          recordChanges(old.projects[old.i], P);
+        }
         persist();
       } catch (e) {
         db = old;
@@ -4871,10 +4965,19 @@
       ["assignee", "Исполнитель", (x) => x.a],
       ["start", "Начало", (x) => iso(x.s)],
       ["end", "Конец", (x) => iso(end(x))],
+      ["effort", "Трудоёмкость, чел·ч", (x) => effortCell(x)],
       ["days", "Дней", (x) => x.n],
       ["progress", "%", (x) => x.p],
       ["hours", "Часы", (x) => x.n * x.h],
       ["fact", "Фактические часы", (x) => hours(x)],
+      ["effortEstimate", "Заявлено, чел·ч", (x) => effortValue(x, "estimate")],
+      ["effortPlanned", "Запланировано, чел·ч", (x) => effortValue(x, "planned")],
+      ["effortActual", "Факт, чел·ч", (x) => effortValue(x, "actual")],
+      ["effortRemaining", "Остаток, чел·ч", (x) => effortValue(x, "remaining")],
+      ["effortVariance", "Отклонение, чел·ч", (x) => effortValue(x, "variance")],
+      ["effortLoad", "Загрузка, %", (x) => effortValue(x, "load")],
+      ["effortForecast", "Прогноз, чел·ч", (x) => effortValue(x, "forecast")],
+      ["effortCost", "Стоимость трудозатрат, ₽", (x) => effortValue(x, "cost")],
       ["priority", "Приоритет", (x) => priorities[x.priority ?? 0]],
       ["deadline", "Дедлайн", (x) =>
         x.deadline == null ? "" : iso(x.deadline)],
@@ -4882,12 +4985,31 @@
       ["note", "Описание", (x) => x.note],
       ["status", "Статус", (x) => states[state(x)]],
     ];
+    const defaultColumnKeys = [
+      "name",
+      "stage",
+      "assignee",
+      "start",
+      "end",
+      "effort",
+      "days",
+      "progress",
+      "hours",
+      "fact",
+      "priority",
+      "deadline",
+      "cost",
+      "note",
+      "status",
+    ];
     const values = (x) => columnDefs.map(([, , get]) => get(x));
     function projectColumnKeys() {
       const all = columnDefs.map(([key]) => key),
         stored = P && Array.isArray(P.columns) ? P.columns : [],
         keys = stored.filter((key) => all.includes(key));
-      return keys.length ? keys : all.slice();
+      return keys.length
+        ? keys
+        : defaultColumnKeys.filter((key) => all.includes(key));
     }
     function setProjectColumns(keys) {
       if (!P) return;
@@ -4902,6 +5024,45 @@
     const priorities = ["Обычный", "Низкий", "Высокий", "Срочный"];
     const hours = (task) =>
       (task.logs || []).reduce((total, entry) => total + entry.hours, 0);
+    function effortRaw(task, kind) {
+      if (!task) return null;
+      if (kind === "estimate") return effortCore.estimate(task, T);
+      if (kind === "planned") return effortCore.planned(task, T);
+      if (kind === "actual") return effortCore.actualSum(task, T);
+      if (kind === "remaining") return effortCore.remaining(task, T);
+      if (kind === "variance") return effortCore.variance(task, T);
+      if (kind === "load")
+        return effortCore.loadPercent(task, T, calendarCore, workDate, P.calendar);
+      if (kind === "forecast") return effortCore.forecast(task, T);
+      if (kind === "cost") return effortCore.cost(task, T);
+      return null;
+    }
+    function effortCell(task) {
+      const value = effortRaw(task, "estimate");
+      return value == null ? "—" : effortCore.formatEffort(value);
+    }
+    function effortValue(task, kind) {
+      const value = effortRaw(task, kind);
+      if (value == null) return "—";
+      return kind === "load"
+        ? Math.round(value) + "%"
+        : effortCore.formatEffort(value);
+    }
+    function setEffortEstimate(task, value) {
+      const effort = effortCore.normalizeEffort(task) || {
+        mode: "fixed_effort",
+        estimate: null,
+        deadline: null,
+        assignees: [],
+      };
+      effort.estimate =
+        value === "" || value == null || !Number.isFinite(Number(value))
+          ? null
+          : Math.max(0, Number(value));
+      if (effort.estimate != null && effort.mode === "fixed_duration")
+        effort.mode = "fixed_effort";
+      task.effort = effort;
+    }
     function peopleIn(tasks) {
       return [
         ...new Set(
@@ -5146,6 +5307,28 @@
             number(total(tasks, (task) => task.h * task.n)),
         ],
         ["Плановые затраты", number(total(tasks, (task) => task.cost)) + " ₽"],
+        [
+          "Прогноз завершения",
+          (() => {
+            const forecast = projectForecast(P);
+            return forecast
+              ? iso(forecast.forecast) +
+                (forecast.deviation
+                  ? " (" +
+                    (forecast.deviation > 0 ? "+" : "") +
+                    forecast.deviation +
+                    " дн.)"
+                  : "")
+              : "—";
+          })(),
+        ],
+        [
+          "Бюджет · план / факт",
+          number(P.budget || 0) +
+            " / " +
+            number(total(leaves, (task) => effortCore.cost(task, leaves) || 0)) +
+            " ₽",
+        ],
       ];
       return (
         '<section class="section"><h2>Сводка проекта</h2><div class="metrics">' +
@@ -5159,7 +5342,40 @@
               "</strong></div>",
           )
           .join("") +
-        "</div><h2>Вехи</h2>" +
+        "</div>" +
+        (P.baselines?.length
+          ? "<h2>Сравнение с базовым планом</h2>" +
+            simpleTable(
+              ["Задача", "Начало план / факт", "Отклонение", "Трудоёмкость план / факт", "Δ чел·ч"],
+              leaves
+                .filter((task) => task.plan)
+                .slice(0, 100)
+                .map((task) => {
+                  const saved = (P.baselines[0].tasks || []).find(
+                      (item) => item.id === task.id,
+                    ),
+                    planned = saved ? saved.s : task.plan[0],
+                    actual = task.s,
+                    plannedEffort = saved?.effort ?? task.baselineEffort,
+                    actualEffort = effortCore.estimate(task, leaves);
+                  return [
+                    taskButton(task),
+                    esc(iso(planned)) + " / " + esc(iso(actual)),
+                    (actual - planned > 0 ? "+" : "") +
+                      (actual - planned) +
+                      " дн.",
+                    (plannedEffort == null ? "—" : number(plannedEffort)) +
+                      " / " +
+                      (actualEffort == null ? "—" : number(actualEffort)),
+                    plannedEffort == null || actualEffort == null
+                      ? "—"
+                      : (actualEffort - plannedEffort > 0 ? "+" : "") +
+                        number(actualEffort - plannedEffort),
+                  ];
+                }),
+            )
+          : "") +
+        "<h2>Вехи</h2>" +
         simpleTable(
           ["Веха", "Дата", "Статус"],
           tasks
@@ -5468,6 +5684,7 @@
         assignee: ["a", "text"],
         start: ["s", "date"],
         progress: ["p", "number"],
+        effort: ["effort", "number"],
       };
       function cell(x, key, title, get) {
         if (key === "name")
@@ -5886,6 +6103,9 @@
           btn("plus", "Новый проект", "newProject()", "") +
           btn("", "Создать копию", "duplicate()", "") +
           btn("", "История проекта", "projectHistory()", "") +
+          btn("", "Журнал изменений", "projectChanges()", "") +
+          btn("", "Сохранить шаблон", "saveTemplate()", "") +
+          btn("", "Из шаблона", "useTemplate()", "") +
           btn("", "Импорт JSON", "file.click()", "") +
           btn("help", "Справка", "help()", ""),
         (f) => {
@@ -5907,6 +6127,132 @@
             }) - 1),
       );
     }
+    function readTemplates() {
+      try {
+        const value = JSON.parse(
+          localStorage.getItem("gantpro-project-templates") || "[]",
+        );
+        return Array.isArray(value) ? value : [];
+      } catch {
+        return [];
+      }
+    }
+    function writeTemplates(templates) {
+      localStorage.setItem(
+        "gantpro-project-templates",
+        JSON.stringify(templates.slice(0, 50)),
+      );
+    }
+    function saveTemplate() {
+      const tasks = (P.tasks || []).filter((task) => task.type !== "group");
+      if (!tasks.length)
+        return toast("В проекте нет задач для шаблона", "err");
+      const base = Math.min(...tasks.map((task) => task.s));
+      modal(
+        "Сохранить шаблон проекта",
+        field(
+          "Название шаблона",
+          "name",
+          P.name,
+          "text",
+          "required maxlength=200",
+          "wide",
+        ) +
+          "<small class=wide>В шаблон войдут этапы, задачи, зависимости, трудоёмкость, роли, ставки и календарь. Фактические записи времени не сохраняются.</small>",
+        (fields) => {
+          const name = String(fields.name || "").trim().slice(0, 200);
+          if (!name) return toast("Укажите название шаблона", "err");
+          const template = {
+            id: uid(),
+            name,
+            calendar: copy(P.calendar || null),
+            budget: Number(P.budget) || 0,
+            tasks: copy(P.tasks || []).map((task) => ({
+              ...task,
+              s: Number.isFinite(task.s) ? task.s - base : 0,
+              requested: null,
+              p: 0,
+              status: 0,
+              logs: [],
+              plan: null,
+              baselineEffort: null,
+              constraintStart: null,
+              constraintEnd: null,
+              pinStart: false,
+              pinEnd: false,
+            })),
+          };
+          writeTemplates([template, ...readTemplates()]);
+          toast("Шаблон «" + name + "» сохранён");
+          dlg.close();
+        },
+        "",
+        "Сохранить",
+      );
+    }
+    function useTemplate() {
+      const templates = readTemplates();
+      if (!templates.length)
+        return toast("Сохранённых шаблонов пока нет", "info");
+      modal(
+        "Создать проект из шаблона",
+        select(
+          "Шаблон",
+          "template",
+          templates
+            .map((template) =>
+              opt(template.id, template.name, templates[0].id),
+            )
+            .join(""),
+          "required",
+          "wide",
+        ) +
+          "<small class=wide>Даты задач будут отсчитаны от сегодняшнего дня. Календарь и трудозатраты сохранятся.</small>",
+        (fields) => {
+          const template = templates.find(
+            (item) => item.id === fields.template,
+          );
+          if (!template) return;
+          const ids = new Map(
+              (template.tasks || []).map((task) => [task.id, uid()]),
+            ),
+            tasks = (template.tasks || []).map((task) => ({
+              ...copy(task),
+              id: ids.get(task.id),
+              parent: ids.get(task.parent) || "",
+              dep: (task.dep || [])
+                .map((id) => ids.get(id))
+                .filter(Boolean),
+              relations: Object.fromEntries(
+                Object.entries(task.relations || {})
+                  .filter(([id]) => ids.has(id))
+                  .map(([id, relation]) => [
+                    ids.get(id),
+                    copy(relation),
+                  ]),
+              ),
+              s: today + (Number(task.s) || 0),
+              requested: null,
+              p: 0,
+              status: 0,
+              logs: [],
+            }));
+          change(() => {
+            db.i =
+              db.projects.push({
+                id: uid(),
+                name: template.name,
+                calendar: copy(template.calendar),
+                budget: Number(template.budget) || 0,
+                tasks,
+              }) - 1;
+          });
+          toast("Проект «" + template.name + "» создан");
+        },
+        "",
+        "Создать",
+      );
+    }
     function deleteProject() {
       if (confirm("Удалить проект со всеми задачами?")) {
         clearFilter();
@@ -5923,6 +6269,8 @@
         "Диаграмма",
         btn("", "Рабочий календарь", "calendarSettings()", "wide") +
           btn("", "Базовые планы", "baselineMenu()", "wide") +
+          btn("", "Выровнять загрузку", "levelLoad()", "wide") +
+          btn("", "Бюджет проекта", "projectBudget()", "wide") +
           Object.entries({
             today: "маркер текущей даты",
             weekends: "выходные",
@@ -6016,7 +6364,9 @@
       input.value =
         key === "s"
           ? iso(P.calendar ? (task.requested ?? task.s) : task.s)
-          : task[key];
+          : key === "effort"
+            ? (effortCore.normalizeEffort(task)?.estimate ?? "")
+            : task[key];
       input.setAttribute("aria-label", cell.dataset.label);
       cell.replaceChildren(input);
       const save = () => {
@@ -6039,6 +6389,10 @@
               100,
               Math.max(0, Math.round(Number(input.value))),
             );
+          else if (key === "effort") {
+            setEffortEstimate(task, input.value);
+            applyEffortDuration(task);
+          }
           else if (key === "a") assignTask(task, input.value.trim());
           else task[key] = input.value.trim();
         });
@@ -6098,7 +6452,8 @@
       );
     }
     function versionData(project) {
-      const { history, baselines, views, columns, id, ...data } = project;
+      const { history, baselines, views, columns, changeLog, id, ...data } =
+        project;
       return copy(data);
     }
     function remember(project, previous) {
@@ -6109,6 +6464,70 @@
         { date: Date.now(), data: before },
         ...(project.history || []),
       ].slice(0, 12);
+    }
+    function recordChanges(previous, project) {
+      if (!previous || !project) return;
+      const changes = [],
+        oldTasks = new Map(
+          (previous.tasks || []).map((task) => [task.id, task]),
+        );
+      for (const task of project.tasks || []) {
+        const old = oldTasks.get(task.id);
+        if (!old) {
+          changes.push("Добавлена задача «" + task.name + "»");
+          continue;
+        }
+        const before = effortCore.normalizeEffort(old),
+          after = effortCore.normalizeEffort(task),
+          beforeEstimate = before ? before.estimate : null,
+          afterEstimate = after ? after.estimate : null;
+        if (beforeEstimate !== afterEstimate)
+          changes.push(
+            "Трудоёмкость «" +
+              task.name +
+              "»: " +
+              (beforeEstimate ?? "—") +
+              " → " +
+              (afterEstimate ?? "—") +
+              " чел·ч",
+          );
+        if ((old.a || "") !== (task.a || ""))
+          changes.push(
+            "Исполнитель «" +
+              task.name +
+              "»: " +
+              (old.a || "—") +
+              " → " +
+              (task.a || "—"),
+          );
+        if (old.n !== task.n)
+          changes.push(
+            "Длительность «" +
+              task.name +
+              "»: " +
+              old.n +
+              " → " +
+              task.n +
+              " дн.",
+          );
+      }
+      if ((previous.budget || 0) !== (project.budget || 0))
+        changes.push(
+          "Бюджет проекта: " +
+            (previous.budget || 0) +
+            " → " +
+            (project.budget || 0) +
+            " ₽",
+        );
+      if (!changes.length) return;
+      project.changeLog = [
+        {
+          date: Date.now(),
+          author: "Пользователь",
+          text: changes.slice(0, 8).join("; "),
+        },
+        ...(project.changeLog || []),
+      ].slice(0, 200);
     }
     function projectHistory() {
       modal(
@@ -6143,18 +6562,88 @@
           }),
       );
     }
+    function projectChanges() {
+      modal(
+        "Журнал изменений",
+        (P.changeLog || []).length
+          ? "<div class=wide>" +
+              simpleTable(
+                ["Дата", "Пользователь", "Изменение"],
+                (P.changeLog || []).map((entry) => [
+                  esc(new Date(entry.date).toLocaleString("ru")),
+                  esc(entry.author || "—"),
+                  esc(entry.text),
+                ]),
+              ) +
+              "</div>"
+          : "<p class=wide>Значимых изменений пока нет.</p>",
+      );
+    }
+    function projectBudget() {
+      modal(
+        "Бюджет проекта",
+        field(
+          "Плановый бюджет, ₽",
+          "budget",
+          P.budget || 0,
+          "number",
+          "min=0 step=0.01",
+          "wide",
+        ) +
+          "<small class=wide>Фактическая стоимость трудозатрат считается по часовым ставкам исполнителей.</small>",
+        (fields) => change(() => (P.budget = Math.max(0, +fields.budget || 0))),
+        "",
+        "Сохранить",
+      );
+    }
+    function levelLoad() {
+      const candidates = leaves.filter(
+        (task) =>
+          task.type === "task" &&
+          task.a &&
+          !task.pinStart &&
+          !task.pinEnd &&
+          Number.isFinite(task.s),
+      );
+      const overloaded = candidates.filter(
+        (task) =>
+          dayLoad(task.a, task.s) > dayAvailability(task.a, task.s) + 0.01,
+      );
+      if (!overloaded.length) return toast("Перегрузок не найдено", "info");
+      if (
+        !confirm(
+          "Найдено " +
+            overloaded.length +
+            " перегруженных задач. Сдвинуть их начало на следующий рабочий день?",
+        )
+      )
+        return;
+      change(() =>
+        overloaded.forEach((task) => {
+          const next = P.calendar ? workDate(task.s, 1) : task.s + 1;
+          if (P.calendar) task.requested = next;
+          else task.s = next;
+        }),
+      );
+      toast("Загрузка выровнена: сдвинуто " + overloaded.length + " задач");
+    }
     function baselineMenu() {
       const baselines = P.baselines || [];
       const current = total(leaves, (task) => task.n * task.h);
+      const currentEffort = total(
+        leaves,
+        (task) => effortCore.estimate(task, leaves) || 0,
+      );
       const start = leaves.length
         ? iso(Math.min(...leaves.map((task) => task.s)))
         : "—";
       const finish = leaves.length ? iso(Math.max(...leaves.map(end))) : "—";
       const rows = baselines.map((entry, i) => [
-        esc(entry.name),
-        esc(entry.start) + " — " + esc(entry.finish),
-        number(entry.hours) + " / " + number(current),
-        number(entry.cost) + " / " + number(total(leaves, (task) => task.cost)),
+            esc(entry.name),
+            esc(entry.start) + " — " + esc(entry.finish),
+            number(entry.hours) + " / " + number(current),
+            number(entry.effort || 0) + " / " + number(currentEffort),
+            number(entry.cost) + " / " + number(total(leaves, (task) => task.cost)),
         btn("", "Показать", "chooseBaseline(" + i + ")", ""),
       ]);
       modal(
@@ -6169,6 +6658,7 @@
               "План",
               "Даты плана",
               "Часы · план / сейчас",
+              "Трудоёмкость · план / сейчас",
               "Затраты · план / сейчас",
               "",
             ],
@@ -6190,11 +6680,13 @@
               start,
               finish,
               hours: current,
+              effort: currentEffort,
               cost: total(leaves, (task) => task.cost),
               tasks: leaves.map((task) => ({
                 id: task.id,
                 s: task.s,
                 span: end(task) - task.s + 1,
+                effort: effortCore.estimate(task, leaves) || 0,
               })),
             };
             (P.baselines ||= []).unshift(entry);
@@ -6211,6 +6703,9 @@
       for (const task of leaves) {
         if (plans.has(task.id)) task.plan = plans.get(task.id);
         else delete task.plan;
+        const saved = entry.tasks.find((item) => item.id === task.id);
+        task.baselineEffort =
+          saved && Number.isFinite(saved.effort) ? saved.effort : null;
       }
       base = true;
     }
@@ -6352,6 +6847,38 @@
       logs: 1000,
       fileBytes: 25 * 1024 * 1024,
     });
+    function validEffort(effort) {
+      if (!effort || typeof effort !== "object" || Array.isArray(effort))
+        return false;
+      if (!effortCore.MODES.includes(effort.mode)) return false;
+      if (
+        effort.estimate != null &&
+        (!Number.isFinite(effort.estimate) || effort.estimate < 0)
+      )
+        return false;
+      if (
+        effort.deadline != null &&
+        (!Number.isSafeInteger(effort.deadline) || !validDate(effort.deadline))
+      )
+        return false;
+      return (
+        effort.assignees == null ||
+        (Array.isArray(effort.assignees) &&
+          effort.assignees.length <= 50 &&
+          effort.assignees.every(
+            (item) =>
+              item &&
+              typeof item.name === "string" &&
+              item.name.trim() &&
+              Number.isFinite(item.share) &&
+              item.share >= 0 &&
+              item.share <= 1 &&
+              typeof item.role === "string" &&
+              Number.isFinite(item.rate) &&
+              item.rate >= 0,
+          ))
+      );
+    }
     function validateProject(p, archive = false) {
       let t = p?.tasks,
         int = Number.isSafeInteger;
@@ -6387,6 +6914,18 @@
                 Number.isFinite(item.hours) &&
                 item.hours >= 0 &&
                 item.hours <= 24,
+            ))) ||
+        (p.budget != null &&
+          (!Number.isFinite(p.budget) || p.budget < 0)) ||
+        (p.changeLog &&
+          (!Array.isArray(p.changeLog) ||
+            p.changeLog.length > 200 ||
+            !p.changeLog.every(
+              (entry) =>
+                entry &&
+                Number.isFinite(entry.date) &&
+                typeof entry.text === "string" &&
+                entry.text.length <= 2000,
             ))) ||
         (p.baselines &&
           (archive ||
@@ -6460,6 +6999,14 @@
             colors[x.c] &&
             Number.isFinite(x.h) &&
             Number.isFinite(x.cost) &&
+            (x.effort == null || validEffort(x.effort)) &&
+            (x.constraintStart == null ||
+              (int(x.constraintStart) && validDate(x.constraintStart))) &&
+            (x.constraintEnd == null ||
+              (int(x.constraintEnd) && validDate(x.constraintEnd))) &&
+            (x.pinStart == null || typeof x.pinStart === "boolean") &&
+            (x.pinEnd == null || typeof x.pinEnd === "boolean") &&
+            (x.delayReason == null || typeof x.delayReason === "string") &&
             (x.priority == null ||
               (int(x.priority) &&
                 x.priority >= 0 &&
@@ -7728,6 +8275,17 @@
           a: "",
           h: 8,
           cost: 0,
+          effort: {
+            mode: "fixed_duration",
+            estimate: null,
+            deadline: null,
+            assignees: [],
+          },
+          constraintStart: null,
+          constraintEnd: null,
+          pinStart: false,
+          pinEnd: false,
+          delayReason: "",
           deadline: null,
           parent: "",
           note: "",
@@ -7764,6 +8322,9 @@
         d[key] = Math.max(0, +value || 0);
       else if (["p", "h", "cost"].includes(key))
         d[key] = Math.max(0, +value || 0);
+      else if (key === "constraintStart" || key === "constraintEnd")
+        d[key] = value ? Date.parse(value) / day : null;
+      else if (key === "pinStart" || key === "pinEnd") d[key] = !!value;
       else if (key === "s") {
         const date = Date.parse(value) / day;
         if (Number.isFinite(date)) d.s = date;
@@ -7802,6 +8363,15 @@
         x.deadline = value ? Date.parse(value) / day : null;
       else if (key === "h") x.h = Math.min(24, Math.max(0, +value || 0));
       else if (key === "cost") x.cost = Math.max(0, +value || 0);
+      else if (key === "constraintStart" || key === "constraintEnd")
+        x[key] = value ? Date.parse(value) / day : null;
+      else if (key === "pinStart" || key === "pinEnd") x[key] = !!value;
+      else if (key === "delayReason")
+        x.delayReason = String(value || "").slice(0, 200);
+      else if (key === "effort") {
+        setEffortEstimate(x, value);
+        applyEffortDuration(x);
+      }
       else if (key === "c")
         x.c = Math.min(colors.length - 1, Math.max(0, +value || 0));
       else if (key === "type") {
@@ -7836,6 +8406,22 @@
         parent: d.type === "group" ? "" : String(d.parent || ""),
         h: Math.min(24, Math.max(0, +d.h || 0)),
         cost: Math.max(0, +d.cost || 0),
+        effort: effortCore.normalizeEffort({
+          ...d,
+          type: d.type === "mile" ? "mile" : "task",
+        }) || {
+          mode: "fixed_duration",
+          estimate: null,
+          deadline: null,
+          assignees: [],
+        },
+        constraintStart: Number.isFinite(d.constraintStart)
+          ? d.constraintStart
+          : null,
+        constraintEnd: Number.isFinite(d.constraintEnd) ? d.constraintEnd : null,
+        pinStart: !!d.pinStart,
+        pinEnd: !!d.pinEnd,
+        delayReason: String(d.delayReason || "").slice(0, 200),
         note: String(d.note || ""),
         dep: Array.isArray(d.dep) ? [...new Set(d.dep)] : [],
         relations: copy(d.relations || {}),
@@ -7847,8 +8433,10 @@
             : null,
       };
       if (task.type !== "task") task.deadline = null;
+      if (task.type !== "task") task.effort = null;
       if (task.status === 2) task.p = 100;
       if (P.calendar && task.type !== "group") task.requested = task.s;
+      applyEffortDuration(task);
       if (
         change(() => {
           T.push(task);
@@ -8242,13 +8830,14 @@
           ["main", "Основное"],
           ["links", "Связи"],
           ["time", "Время"],
+          ["effort", "Трудозатраты"],
         ]
           .map(
             ([key, title]) =>
               '<button type="button" class="' +
               (section === key ? "on" : "") +
               '" ' +
-              (group && key !== "main" ? "disabled" : "") +
+              (group && key !== "main" && key !== "effort" ? "disabled" : "") +
               " onclick=\"panelTab('" +
               key +
               "')\">" +
@@ -8262,7 +8851,9 @@
           ? panelMain(x, draft)
           : section === "links"
             ? panelLinks(x)
-            : panelTime(x);
+            : section === "effort"
+              ? panelEffort(x, draft)
+              : panelTime(x);
       host.className = "open";
       host.innerHTML =
         '<div class="drawer-backdrop" onclick="closePanel()"></div><aside class="drawer" role="dialog" aria-label="Карточка задачи"><div class="drawer-head"><div><small>' +
@@ -8586,6 +9177,263 @@
             x.id +
             "')\">Записать время</button>"
           : '<p class="muted">Для вех и этапов запись времени недоступна.</p>')
+      );
+    }
+    function ensureEffort(x) {
+      x.effort = effortCore.normalizeEffort(x) || {
+        mode: "fixed_duration",
+        estimate: null,
+        deadline: null,
+        assignees: [],
+      };
+      if (!x.effort.assignees.length && x.a)
+        x.effort.assignees = [{ name: x.a, share: 1, role: "", rate: 0 }];
+      return x.effort;
+    }
+    function mutatePanelTask(x, mutate) {
+      if (ui.drawer && ui.drawer.id) change(mutate);
+      else {
+        mutate();
+        renderPanel();
+      }
+    }
+    function panelEffortSet(key, value) {
+      const currentId = ui.drawer && ui.drawer.id,
+        x = currentId ? find(currentId) : ui.drawer && ui.drawer.draft;
+      if (!x) return;
+      mutatePanelTask(x, () => {
+        const effort = ensureEffort(x);
+        if (key === "mode") {
+          effort.mode = effortCore.MODES.includes(value)
+            ? value
+            : "fixed_duration";
+          if (effort.mode === "fixed_finish" && effort.deadline == null)
+            effort.deadline = x.deadline ?? null;
+        } else if (key === "estimate") setEffortEstimate(x, value);
+        else if (key === "deadline")
+          effort.deadline = value ? Date.parse(value) / day : null;
+        else if (key === "constraintStart" || key === "constraintEnd")
+          x[key] = value ? Date.parse(value) / day : null;
+        else if (key === "pinStart" || key === "pinEnd") x[key] = !!value;
+        else if (key === "delayReason")
+          x.delayReason = String(value || "").slice(0, 200);
+        applyEffortDuration(x);
+      });
+    }
+    function panelEffortAssignee(index, key, value) {
+      const currentId = ui.drawer && ui.drawer.id,
+        x = currentId ? find(currentId) : ui.drawer && ui.drawer.draft;
+      if (!x) return;
+      mutatePanelTask(x, () => {
+        const effort = ensureEffort(x),
+          item = effort.assignees[index];
+        if (!item) return;
+        if (key === "share")
+          item.share = Math.min(1, Math.max(0, Number(value) / 100 || 0));
+        else if (key === "rate") item.rate = Math.max(0, Number(value) || 0);
+        else item[key] = String(value || "").slice(0, 120);
+        applyEffortDuration(x);
+      });
+    }
+    function addEffortAssignee() {
+      const currentId = ui.drawer && ui.drawer.id,
+        x = currentId ? find(currentId) : ui.drawer && ui.drawer.draft;
+      if (!x) return;
+      mutatePanelTask(x, () => {
+        const effort = ensureEffort(x);
+        if (effort.assignees.length >= 50) return;
+        effort.assignees.push({
+          name: x.a || "Сотрудник",
+          share: 1,
+          role: "",
+          rate: 0,
+        });
+        applyEffortDuration(x);
+      });
+    }
+    function removeEffortAssignee(index) {
+      const currentId = ui.drawer && ui.drawer.id,
+        x = currentId ? find(currentId) : ui.drawer && ui.drawer.draft;
+      if (!x) return;
+      mutatePanelTask(x, () => {
+        const effort = ensureEffort(x);
+        effort.assignees.splice(index, 1);
+        applyEffortDuration(x);
+      });
+    }
+    function applyEffortDuration(x) {
+      if (!x || x.type !== "task") return;
+      const effort = effortCore.normalizeEffort(x);
+      if (!effort) return;
+      if (effort.mode === "fixed_effort" && effort.estimate > 0) {
+        const daily = effortCore.packageHours(x);
+        x.n = effortCore.durationFor(effort.estimate, daily);
+      } else if (effort.mode === "fixed_finish" && effort.deadline != null) {
+        const start = P.calendar ? (x.requested ?? x.s) : x.s;
+        if (Number.isSafeInteger(start) && start <= effort.deadline)
+          x.n = Math.max(
+            1,
+            workingDaysBetweenIn(P.calendar, workDate(start), effort.deadline),
+          );
+      }
+    }
+    function panelEffort(x, draft) {
+      if (x.type === "mile")
+        return '<p class="muted">Для вехи трудозатраты не задаются.</p>';
+      const effort = effortCore.normalizeEffort(x) || {
+          mode: "fixed_duration",
+          estimate: null,
+          deadline: null,
+          assignees: [],
+        },
+        list = effort.assignees.length
+          ? effort.assignees
+          : x.a
+            ? [{ name: x.a, share: 1, role: "", rate: 0 }]
+            : [],
+        scope = draft ? [x] : T,
+        estimate = effortCore.estimate(x, scope),
+        plan = effortCore.planned(x, scope),
+        fact = effortCore.actualSum(x, scope),
+        left = effortCore.remaining(x, scope),
+        deviation = effortCore.variance(x, scope),
+        forecast = effortCore.forecast(x, scope),
+        used =
+          estimate != null && estimate > 0
+            ? Math.min(100, Math.round(((fact || 0) / estimate) * 100))
+            : null,
+        daily = effortCore.packageHours(x),
+        duration =
+          effort.mode === "fixed_effort" && estimate != null
+            ? effortCore.durationFor(estimate, daily)
+            : x.n,
+        metric = (label, value, suffix = "") =>
+          '<div class="metric"><small>' +
+          esc(label) +
+          "</small><strong>" +
+          esc(value == null ? "—" : effortCore.formatEffort(value) + suffix) +
+          "</strong></div>";
+      return (
+        '<div class="pfield-wide">' +
+        panelPicker(
+          "Режим планирования",
+          "effortMode",
+          opt("fixed_effort", "Фиксированная трудоёмкость", effort.mode) +
+            opt("fixed_duration", "Фиксированная длительность", effort.mode) +
+            opt("fixed_finish", "Фиксированная дата завершения", effort.mode),
+          'onchange="panelEffortSet(\'mode\', this.value)"',
+        ) +
+        panelField(
+          "Заявленная трудоёмкость, чел·ч",
+          "effortEstimate",
+          effort.estimate ?? "",
+          'type="number" min="0" step="0.25" onchange="panelEffortSet(\'estimate\', this.value)"',
+        ) +
+        (effort.mode === "fixed_finish"
+          ? panelField(
+              "Дата завершения",
+              "effortDeadline",
+              effort.deadline == null ? "" : iso(effort.deadline),
+              'type="date" onchange="panelEffortSet(\'deadline\', this.value)"',
+            )
+          : "") +
+        "</div><h3>Ограничения сроков</h3>" +
+        '<label class="dd-check"><input type="checkbox" ' +
+        (x.pinStart ? "checked " : "") +
+        'onchange="panelEffortSet(\'pinStart\', this.checked)"> Фиксированная дата начала</label>' +
+        panelField(
+          "Начать не ранее",
+          "constraintStart",
+          x.constraintStart == null ? "" : iso(x.constraintStart),
+          'type="date" onchange="panelEffortSet(\'constraintStart\', this.value)"',
+        ) +
+        '<label class="dd-check"><input type="checkbox" ' +
+        (x.pinEnd ? "checked " : "") +
+        'onchange="panelEffortSet(\'pinEnd\', this.checked)"> Фиксированная дата окончания</label>' +
+        panelField(
+          "Завершить не позднее",
+          "constraintEnd",
+          x.constraintEnd == null ? "" : iso(x.constraintEnd),
+          'type="date" onchange="panelEffortSet(\'constraintEnd\', this.value)"',
+        ) +
+        panelPicker(
+          "Причина переноса",
+          "delayReason",
+          opt("", "—", x.delayReason || "") +
+            [
+              "Изменение требований",
+              "Отсутствие сотрудника",
+              "Ожидание согласования",
+              "Недостаток ресурсов",
+              "Задержка предыдущей задачи",
+              "Ошибка первоначальной оценки",
+              "Другая причина",
+            ]
+              .map((reason) => opt(reason, reason, x.delayReason || ""))
+              .join(""),
+          'onchange="panelEffortSet(\'delayReason\', this.value)"',
+        ) +
+        "<h3>Исполнители</h3>" +
+        (list.length
+          ? '<div class="effort-assignees">' +
+            list
+              .map(
+                (item, index) =>
+                  '<div class="effort-assignee">' +
+                  '<input value="' +
+                  esc(item.name) +
+                  '" aria-label="Исполнитель" onchange="panelEffortAssignee(' +
+                  index +
+                  ",'name', this.value)\">" +
+                  '<input value="' +
+                  esc(item.role || "") +
+                  '" aria-label="Роль" placeholder="Роль" onchange="panelEffortAssignee(' +
+                  index +
+                  ",'role', this.value)\">" +
+                  '<input type="number" min="0" max="100" step="5" value="' +
+                  Math.round((item.share ?? 1) * 100) +
+                  '" aria-label="Участие, %" onchange="panelEffortAssignee(' +
+                  index +
+                  ",'share', this.value)\"><span>%</span>" +
+                  '<input type="number" min="0" step="1" value="' +
+                  (item.rate || 0) +
+                  '" aria-label="Ставка, ₽/ч" onchange="panelEffortAssignee(' +
+                  index +
+                  ",'rate', this.value)\"><span>₽/ч</span>" +
+                  '<button type="button" class="btn btn-ghost btn-icon" title="Удалить" onclick="removeEffortAssignee(' +
+                  index +
+                  ')">✕</button></div>',
+              )
+              .join("") +
+            "</div>"
+          : '<p class="muted">Исполнители не заданы.</p>') +
+        '<button type="button" class="btn" onclick="addEffortAssignee()">+ Добавить исполнителя</button>' +
+        '<div class="metrics mini effort-metrics">' +
+        metric("Расчётная длительность", duration, " дн.") +
+        metric("Доступность команды", daily, " ч/день") +
+        metric("Запланировано", plan, " ч") +
+        metric("Фактически затрачено", fact, " ч") +
+        metric("Остаток", left, " ч") +
+        metric("Отклонение", deviation, " ч") +
+        metric("Прогноз", forecast, " ч") +
+        metric(
+          "Загрузка",
+          effortCore.loadPercent(
+            x,
+            scope,
+            calendarCore,
+            workDate,
+            P.calendar,
+          ),
+          "%",
+        ) +
+        metric("Использовано трудозатрат", used == null ? null : used, "%") +
+        "</div>" +
+        '<div class="effort-progress" title="Использовано трудозатрат"><div style="width:' +
+        (used == null ? 0 : used) +
+        '%"></div></div><small class="muted">Прогресс задачи: ' +
+        Math.min(100, Math.max(0, Number(x.p) || 0)) +
+        "%. Прогресс трудозатрат рассчитывается отдельно.</small>"
       );
     }
     let columnsDraft = null;
