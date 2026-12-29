@@ -4412,6 +4412,16 @@
               ">" +
               (g || m ? "" : (width > 42 ? x.p + "%" : "") + "<i></i>") +
               "</div>";
+            const effortCellHtml =
+              g || m
+                ? "<div>" + esc(effortCell(x)) + "</div>"
+                : '<div tabindex="0" data-label="Трудоёмкость, чел·ч" ondblclick="inlineEdit(this,\'' +
+                  x.id +
+                  "','effort','number')\" onkeydown=\"if(event.key==='Enter')inlineEdit(this,'" +
+                  x.id +
+                  "','effort','number')\">" +
+                  esc(effortCell(x)) +
+                  "</div>";
             return (
               '<div class="row ' +
               (g ? "group" : "") +
@@ -4435,9 +4445,9 @@
               short(x.s) +
               "</div><div>" +
               short(end(x)) +
-              "</div><div>" +
-              esc(effortCell(x)) +
-              "</div><div>" +
+              "</div>" +
+              effortCellHtml +
+              "<div>" +
               x.p +
               '%</div></div><div class=track style="width:' +
               w +
