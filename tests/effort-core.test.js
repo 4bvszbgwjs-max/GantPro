@@ -100,7 +100,68 @@ assert.equal(
 tasks[1].effort.assignees[0].rate = 1500;
 assert.equal(effortCore.cost(tasks[1], tasks), 36000);
 tasks[1].effort.assignees[0].share = 0.5;
-assert.equal(effortCore.cost(tasks[1], tasks), 18000);
+assert.equal(effortCore.cost(tasks[1], tasks), 36000);
+
+const zeroShare = {
+  ...tasks[1],
+  effort: {
+    ...tasks[1].effort,
+    mode: "fixed_duration",
+    estimate: null,
+    assignees: [{ name: "Иванов", share: 0, role: "", rate: 1500 }],
+  },
+};
+assert.equal(effortCore.packageHours(zeroShare), 0);
+assert.equal(effortCore.planned(zeroShare, [zeroShare]), 0);
+assert.equal(effortCore.cost(zeroShare, [zeroShare]), 0);
+
+const multi = {
+  ...tasks[1],
+  effort: {
+    mode: "fixed_duration",
+    estimate: null,
+    deadline: null,
+    assignees: [
+      { name: "Иванов", share: 1, role: "", rate: 1000 },
+      { name: "Петров", share: 1, role: "", rate: 2000 },
+    ],
+  },
+  logs: [],
+};
+assert.equal(effortCore.planned(multi, [multi]), 80);
+assert.equal(
+  effortCore.cost(multi, [multi]),
+  120000,
+  "стоимость двух исполнителей не должна удваивать часы",
+);
+
+const actualCost = {
+  ...multi,
+  logs: [
+    { id: "a", date: 1, hours: 10, assignee: "Иванов" },
+    { id: "b", date: 2, hours: 4, assignee: "Петров" },
+  ],
+};
+assert.equal(
+  effortCore.actualCost(actualCost, [actualCost]),
+  18000,
+  "фактическая стоимость считается по фактическим часам",
+);
+
+const durationOnly = {
+  id: "duration-only",
+  type: "task",
+  parent: "",
+  name: "Без оценки",
+  a: "Иванов",
+  n: 5,
+  h: 8,
+  p: 20,
+  logs: [{ id: "c", date: 1, hours: 10, assignee: "Иванов" }],
+};
+assert.equal(effortCore.estimate(durationOnly, [durationOnly]), null);
+assert.equal(effortCore.remaining(durationOnly, [durationOnly]), 30);
+assert.equal(effortCore.variance(durationOnly, [durationOnly]), -30);
 
 tasks[1].logs = [{ id: "log", date: 1, hours: 10.5, assignee: "Иванов" }];
 assert.equal(effortCore.actual(tasks[1]), 10.5);

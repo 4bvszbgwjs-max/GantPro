@@ -24,6 +24,10 @@ vm.runInContext(
   context,
 );
 vm.runInContext(
+  fs.readFileSync("src/effort-core.js", "utf8"),
+  context,
+);
+vm.runInContext(
   block("function availableHours(", "function weekLoad(") +
     "\n;globalThis.availableHours = availableHours;",
   context,

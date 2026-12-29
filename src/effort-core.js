@@ -98,8 +98,8 @@
     const list = assignees(task);
     const share = list.length
       ? list.reduce((total, item) => total + item.share, 0)
-      : 1;
-    return Math.max(0, finite(task.h)) * Math.max(0, finite(share || 1));
+      : 0;
+    return Math.max(0, finite(task.h)) * Math.max(0, finite(share));
   }
 
   function planned(task, tasks) {
@@ -109,18 +109,18 @@
         return effort.estimate;
       const duration = Math.max(0, finite(item.n));
       const daily = packageHours(item);
-      return daily ? duration * daily : null;
+      return duration * daily;
     });
   }
 
   function remaining(task, tasks) {
-    const plan = estimate(task, tasks);
+    const plan = estimate(task, tasks) ?? planned(task, tasks);
     const spent = actualSum(task, tasks);
     return plan == null || spent == null ? null : plan - spent;
   }
 
   function variance(task, tasks) {
-    const plan = estimate(task, tasks);
+    const plan = estimate(task, tasks) ?? planned(task, tasks);
     const spent = actualSum(task, tasks);
     return plan == null || spent == null ? null : spent - plan;
   }
@@ -178,16 +178,56 @@
         ? present.reduce((total, value) => total + value, 0)
         : null;
     }
-    const hours = planned(task, tasks);
-    if (hours == null) return null;
     const people = assignees(task);
-    const amount = people.length
-      ? people.reduce(
-          (total, person) => total + hours * person.share * (person.rate || 0),
-          0,
-        )
-      : 0;
-    return amount;
+    if (!people.length) return 0;
+    const effort = normalizeEffort(task);
+    if (effort && effort.estimate != null && effort.mode === "fixed_effort") {
+      const totalShare = people.reduce(
+        (total, person) => total + person.share,
+        0,
+      );
+      return totalShare
+        ? people.reduce(
+            (total, person) =>
+              total +
+              effort.estimate * (person.share / totalShare) * (person.rate || 0),
+            0,
+          )
+        : 0;
+    }
+    const daily = Math.max(0, finite(task.h)),
+      duration = Math.max(0, finite(task.n));
+    return people.reduce(
+      (total, person) =>
+        total +
+        duration * daily * person.share * (person.rate || 0),
+      0,
+    );
+  }
+
+  function rateFor(task, name) {
+    const effort = normalizeEffort(task);
+    const person = effort
+      ? effort.assignees.find((item) => item.name === name)
+      : null;
+    return person ? person.rate || 0 : 0;
+  }
+
+  function actualCost(task, tasks) {
+    if (!task || task.type === "mile") return null;
+    if (task.type === "group") {
+      const children = childrenOf(task, tasks).map((child) =>
+        actualCost(child, tasks),
+      );
+      const present = children.filter((value) => value != null);
+      return present.length
+        ? present.reduce((total, value) => total + value, 0)
+        : null;
+    }
+    return (Array.isArray(task.logs) ? task.logs : []).reduce((total, entry) => {
+      const name = entry.assignee ?? task.a;
+      return total + Math.max(0, finite(entry.hours)) * rateFor(task, name);
+    }, 0);
   }
 
   globalThis.effortCore = {
@@ -206,5 +246,6 @@
     durationFor,
     packageHours,
     cost,
+    actualCost,
   };
 })();
