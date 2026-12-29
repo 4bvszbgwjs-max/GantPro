@@ -2611,8 +2611,11 @@
     }
     const key = "gantpro.v1",
       lastGoodKey = key + ".lastgood.local",
+      lastGoodAtKey = key + ".lastgood.local.at",
       cloudBackupKey = (user) =>
         key + ".lastgood.cloud." + String(user?.id || user?.email || "unknown"),
+      cloudBackupAtKey = (user) =>
+        cloudBackupKey(user) + ".at",
       configKey = "gant.supabase",
       uiKey = "gant.ui.v1",
       copy = structuredClone;
@@ -2747,7 +2750,7 @@
     function hasWorkingOverlap(task, item, calendar = P.calendar) {
       const from = Math.max(task.s, item.from),
         to = Math.min(
-          task.s + Math.max(1, Number(task.n) || 1) - 1,
+          workDateIn(calendar, task.s, Math.max(0, Number(task.n) - 1)),
           item.to,
         );
       for (let date = from; date <= to; date++)
@@ -2758,20 +2761,44 @@
       while (!working(date) || absenceOn(person, date)) date++;
       return date;
     }
+    function nextAvailableDayIn(calendar, person, date) {
+      while (
+        !calendarCore.workingDay(calendar, date) ||
+        absenceOn(person, date)
+      )
+        date++;
+      return date;
+    }
     function shiftTasksForAbsence(item) {
-      const start = nextAvailableDay(item.person, item.to + 1);
       let shifted = 0;
       for (const project of allProjects())
-        for (const task of project.tasks || [])
-          if (
-            task.type === "task" &&
-            task.a === item.person &&
-            hasWorkingOverlap(task, item, project.calendar || P.calendar)
-          ) {
-            task.requested = start;
-            shifted++;
-          }
+        if (project.calendar?.autoShift)
+          for (const task of project.tasks || [])
+            if (
+              task.type === "task" &&
+              task.a === item.person &&
+              hasWorkingOverlap(task, item, project.calendar)
+            ) {
+              task.requested = nextAvailableDayIn(
+                project.calendar,
+                item.person,
+                item.to + 1,
+              );
+              shifted++;
+            }
       return shifted;
+    }
+    function recalcAllProjects() {
+      const index = db.i;
+      try {
+        allProjects().forEach((_, i) => {
+          db.i = i;
+          calc();
+        });
+      } finally {
+        db.i = index;
+        calc();
+      }
     }
     function absenceWarnings(task) {
       if (!task.a || task.type === "group") return [];
@@ -2819,10 +2846,6 @@
       return [...names].sort((a, b) => a.localeCompare(b, "ru"));
     }
     function teamDefaultCalendar() {
-      const dayOverload = days.reduce(
-        (sum, item) => sum + Math.max(0, item.planned - item.available),
-        0,
-      );
       return {
         days: [1, 2, 3, 4, 5],
         exceptions: [],
@@ -3612,6 +3635,9 @@
         } else if (syncState === "local") {
           cls = "warn";
           text = "Сохранено локально · Повторить";
+        } else if (backupError) {
+          cls = "err";
+          text = "Сохранено · backup: ошибка";
         } else if (saving || dirty) {
           cls = "warn";
           text = "Сохранение…";
@@ -3630,12 +3656,19 @@
       } else if (localLoadWarning || localStorageReadOnly) {
         cls = "err";
         text = localStorageReadOnly ? "Только чтение" : "Данные не загружены";
+      } else if (backupError) {
+        cls = "err";
+        text = "Сохранено локально · backup: ошибка";
       }
+      const backupTitle = lastBackupAt
+        ? " · backup " +
+          new Date(lastBackupAt).toLocaleString("ru")
+        : " · backup не создан";
       return (
         '<button type="button" class="savechip ' +
         cls +
         '" onclick="saveChipClick()" title="' +
-        esc(text) +
+        esc(text + backupTitle) +
         '"><i></i><span id="sync">' +
         esc(text) +
         "</span></button>"
@@ -5298,7 +5331,7 @@
                 (entry) => entry.id !== item.id,
               );
             team.absences.push(item);
-            if (P.calendar?.autoShift) shiftTasksForAbsence(item);
+            if (shiftTasksForAbsence(item)) recalcAllProjects();
           }),
         current
           ? btn("", "Удалить", "removeAbsence('" + current.id + "')", "danger")
@@ -6705,9 +6738,15 @@
       conflict = false,
       syncText = "",
       syncState = "saved",
+      recoveryIncomplete = false,
       lastSyncedAt = null,
+      lastBackupAt = null,
+      backupError = "",
       timer,
       refresh;
+    try {
+      lastBackupAt = Number(localStorage.getItem(lastGoodAtKey)) || null;
+    } catch {}
     const label = () =>
       session ? syncText : localLoadWarning || "Хранение в браузере";
     function report(text, state) {
@@ -6861,8 +6900,17 @@
         const recovered = row?.workspace
           ? salvageWorkspace(row.workspace)
           : null;
+        const backup = recovered ? null : loadCloudBackup(auth.user);
+        const cloudPartial = Boolean(
+          row?.workspace &&
+            (!recovered ||
+              recovered.dropped?.length ||
+              recovered.teamDropped?.length),
+        );
+        if (cloudPartial) archiveRecovery(JSON.stringify(row.workspace));
         let next = normalizeWorkspace(
-          recovered || {
+          recovered ||
+            backup || {
             i: 0,
             projects: [{ name: "Новый проект", tasks: [] }],
           },
@@ -6875,7 +6923,14 @@
         revision = row?.version;
         pendingVersion = null;
         conflict = dirty = false;
-        syncText = row ? "Supabase · Сохранено" : "Supabase · Новый проект";
+        recoveryIncomplete = Boolean(backup || cloudPartial);
+        syncText = recoveryIncomplete
+          ? backup
+            ? "Supabase · Восстановлено из backup · Подтвердите"
+            : "Supabase · Восстановлено частично · Подтвердите"
+          : row
+            ? "Supabase · Сохранено"
+            : "Supabase · Новый проект";
         replaceDB(next);
         scheduleRefresh();
         readDrafts();
@@ -7030,26 +7085,39 @@
                     esc(item.name) +
                     '"><option value="remote">Сервер: ' +
                     (item.remote == null ? "—" : item.remote + " ч") +
-                    '</option><option value="draft" selected>Черновик: ' +
+                    '</option><option value="draft">Черновик: ' +
                     (item.draft == null ? "—" : item.draft + " ч") +
                     "</option></select></li>"
                   );
                 if (item.kind === "absence")
+                  {
+                    const absenceLabel = (value) =>
+                      value
+                        ? esc(
+                            value.type +
+                              " " +
+                              iso(value.from) +
+                              "—" +
+                              iso(value.to) +
+                              (value.note ? " · " + value.note : ""),
+                          )
+                        : "удалено";
                   return (
                     "<li>" +
                     esc(item.name) +
                     ': <select name="absence:' +
                     esc(item.id) +
                     '"><option value="remote">Сервер: ' +
-                    esc(item.remote?.type || "удалено") +
-                    '</option><option value="draft" selected>Черновик: ' +
-                    esc(item.draft?.type || "удалено") +
+                    absenceLabel(item.remote) +
+                    '</option><option value="draft">Черновик: ' +
+                    absenceLabel(item.draft) +
                     "</option></select></li>"
                   );
+                  }
                 return (
                   '<li>Календарь команды: <select name="calendar">' +
                   '<option value="remote">Сервер</option>' +
-                  '<option value="draft" selected>Черновик</option></select></li>'
+                  '<option value="draft">Черновик</option></select></li>'
                 );
               })
               .join("") +
@@ -7107,12 +7175,28 @@
       if (!session) {
         if (localStorageReadOnly) throw Error(localLoadWarning);
         const raw = JSON.stringify(validateForSave(db));
-        localStorage.setItem(key, raw);
+        try {
+          localStorage.setItem(key, raw);
+        } catch (error) {
+          throw Error(
+            "Не хватает места в браузере для сохранения. Экспортируйте рабочее пространство или освободите хранилище.",
+          );
+        }
         try {
           localStorage.setItem(lastGoodKey, raw);
-        } catch {}
+          localStorage.setItem(lastGoodAtKey, String(Date.now()));
+          lastBackupAt = Date.now();
+          backupError = "";
+        } catch (error) {
+          backupError = error.message;
+          toast("Резервная копия не обновлена: " + error.message, "err");
+        }
         return;
       }
+      if (recoveryIncomplete)
+        throw Error(
+          "Облачные данные восстановлены неполностью. Подтвердите восстановление перед сохранением.",
+        );
       validateForSave(db);
       writeDraft();
       dirty = true;
@@ -7126,6 +7210,11 @@
     window.addEventListener("online", () => sync());
     async function sync() {
       if (!session || !dirty || saving || conflict) return;
+      if (recoveryIncomplete) {
+        saving = false;
+        report("Восстановлено частично · Подтвердите сохранение", "local");
+        return;
+      }
       clearTimeout(retry);
       saving = true;
       try {
@@ -7164,7 +7253,16 @@
             cloudBackupKey(session?.user),
             JSON.stringify(db),
           );
-        } catch {}
+          localStorage.setItem(
+            cloudBackupAtKey(session?.user),
+            String(Date.now()),
+          );
+          lastBackupAt = Date.now();
+          backupError = "";
+        } catch (error) {
+          backupError = error.message;
+          toast("Облачная резервная копия не обновлена: " + error.message, "err");
+        }
         retrySeconds = 2;
         if (dirty) writeDraft();
         else {
@@ -7616,7 +7714,6 @@
         p: Math.min(100, Math.max(0, Math.round(d.p || 0))),
         c: Math.min(colors.length - 1, Math.max(0, d.c || 0)),
         a: String(d.a || "").trim(),
-        dep: [],
         type: ["mile", "group"].includes(d.type) ? d.type : "task",
         parent: d.type === "group" ? "" : String(d.parent || ""),
         h: Math.min(24, Math.max(0, +d.h || 0)),
@@ -7765,10 +7862,13 @@
       );
     }
     function simulateProject(project, mutate) {
-      const previous = { P, T, leaves, taskEnds, project: db.projects[db.i] },
-        clone = copy(project);
+      const previous = { db, P, T, leaves, taskEnds },
+        clone = copy(project),
+        simulation = copy(db);
+      simulation.i = db.i;
+      simulation.projects[simulation.i] = clone;
       try {
-        db.projects[db.i] = clone;
+        db = simulation;
         calc();
         if (mutate) {
           mutate(clone);
@@ -7784,7 +7884,7 @@
       } catch (error) {
         return { error: error.message };
       } finally {
-        db.projects[db.i] = previous.project;
+        db = previous.db;
         P = previous.P;
         T = previous.T;
         leaves = previous.leaves;
@@ -7879,7 +7979,7 @@
               note: "Временный сценарий",
             };
             clone.absences.push(absence);
-            if (clone.calendar?.autoShift) shiftTasksForAbsence(absence);
+            shiftTasksForAbsence(absence);
           }
         }),
         error = baseline.error || variant.error;
@@ -7904,8 +8004,11 @@
         absenceConflict =
           scenario.absenceFrom !== null &&
           baselineTask &&
-          scenario.absenceFrom <= (baselineEnd ?? baselineTask.s) &&
-          scenario.absenceTo >= baselineTask.s;
+          hasWorkingOverlap(
+            baselineTask,
+            { from: scenario.absenceFrom, to: scenario.absenceTo },
+            P.calendar,
+          );
       modal(
         "Результат сценария",
         '<div class="whatif-result"><div class="whatif-row"><span>Срок проекта</span><b>' +
@@ -7928,6 +8031,14 @@
               esc(scenario.assignee) +
               "</b></div>"
             : "") +
+          (recoveryIncomplete
+            ? btn(
+                "",
+                "Подтвердить восстановление и разрешить сохранение",
+                "confirmRecovery()",
+                "wide",
+              )
+            : "") +
           (scenario.absenceFrom !== null
             ? '<div class="whatif-row"><span>Временный отпуск</span><b>' +
               short(scenario.absenceFrom) +
@@ -7945,6 +8056,13 @@
         "",
         "Применить",
       );
+    }
+    function confirmRecovery() {
+      recoveryIncomplete = false;
+      syncText = "Supabase · Сохранено";
+      syncState = "saved";
+      updateChip();
+      alert("Восстановление подтверждено. Теперь можно сохранять изменения.");
     }
     function applyWhatIf(taskId, scenario) {
       change(() => {
@@ -8597,6 +8715,15 @@
         return null;
       }
     }
+    function loadCloudBackup(user) {
+      try {
+        const raw = localStorage.getItem(cloudBackupKey(user));
+        if (!raw) return null;
+        return salvageWorkspace(JSON.parse(raw));
+      } catch {
+        return null;
+      }
+    }
     function archiveRecovery(raw) {
       recoveryRaw = raw;
       try {
@@ -8616,21 +8743,23 @@
         if (!recovered) throw Error("Нет ни одного корректного проекта");
         db = normalizeWorkspace(recovered);
         hadLocalData = true;
-        if (!recovered.dropped.length) return;
+        const teamDropped = recovered.teamDropped || [];
+        if (!recovered.dropped.length && !teamDropped.length) return;
         if (!archiveRecovery(raw)) localStorageReadOnly = true;
-        const names = recovered.dropped
+        const names = [...recovered.dropped, ...teamDropped]
           .map((item) => item.name)
           .slice(0, 5)
           .join(", ");
         localLoadWarning =
-          "Повреждённые проекты исключены (" +
+          "Повреждённые записи исключены (" +
           names +
-          (recovered.dropped.length > 5 ? "…" : "") +
-          "); остальные загружены." +
+          (recovered.dropped.length + teamDropped.length > 5 ? "…" : "") +
+          "); остальные данные загружены." +
           (localStorageReadOnly
             ? " Запись в браузер отключена, чтобы сохранить исходные данные."
             : " Исходные данные сохранены для скачивания в меню «Экспорт».");
       } catch (error) {
+        if (raw && !archiveRecovery(raw)) localStorageReadOnly = true;
         const lastGood = loadLastGood();
         if (lastGood) {
           db = lastGood;
@@ -8639,7 +8768,6 @@
             "Основные локальные данные повреждены. Загружена последняя корректная копия.";
           return;
         }
-        if (raw && !archiveRecovery(raw)) localStorageReadOnly = true;
         localLoadWarning =
           "Не удалось открыть локальные проекты. " +
           (localStorageReadOnly

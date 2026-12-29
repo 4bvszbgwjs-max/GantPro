@@ -65,10 +65,13 @@ globalThis.mergeTeamState = function mergeTeamState(
     ...remoteAbsences.keys(),
     ...draftAbsences.keys(),
   ])) {
-    const chosen =
-      choices["absence:" + id] === "draft"
-        ? draftAbsences.get(id)
-        : remoteAbsences.get(id) || draftAbsences.get(id);
+    const choice = choices["absence:" + id],
+      chosen =
+        choice === "draft"
+          ? draftAbsences.get(id)
+          : choice === "remote"
+            ? remoteAbsences.get(id)
+            : remoteAbsences.get(id) || draftAbsences.get(id);
     if (chosen) absences.set(id, copy(chosen));
   }
   const remoteCapacity = new Map(
