@@ -92,8 +92,13 @@ globalThis.mergeTeamState = function mergeTeamState(
   ])) {
     const remoteItem = remoteCapacity.get(name),
       draftItem = draftCapacity.get(name),
+      choice = choices["capacity:" + name],
       chosen =
-        choices["capacity:" + name] === "draft" ? draftItem : remoteItem;
+        choice === "draft"
+          ? draftItem
+          : choice === "remote"
+            ? remoteItem
+            : remoteItem || draftItem;
     if (chosen) capacity.set(name, copy(chosen));
   }
   return {

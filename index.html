@@ -2612,6 +2612,7 @@
     const key = "gantpro.v1",
       lastGoodKey = key + ".lastgood.local",
       lastGoodAtKey = key + ".lastgood.local.at",
+      backupErrorKey = key + ".backup.error",
       cloudBackupKey = (user) =>
         key + ".lastgood.cloud." + String(user?.id || user?.email || "unknown"),
       cloudBackupAtKey = (user) =>
@@ -2769,6 +2770,24 @@
         date++;
       return date;
     }
+    function nextFittingStart(calendar, person, from, duration) {
+      let candidate = from;
+      while (true) {
+        let date = candidate,
+          left = Math.max(1, Number(duration) || 1);
+        while (left) {
+          if (
+            !calendarCore.workingDay(calendar, date) ||
+            absenceOn(person, date)
+          )
+            break;
+          left--;
+          date++;
+        }
+        if (!left) return candidate;
+        candidate++;
+      }
+    }
     function shiftTasksForAbsence(item) {
       let shifted = 0;
       for (const project of allProjects())
@@ -2779,10 +2798,11 @@
               task.a === item.person &&
               hasWorkingOverlap(task, item, project.calendar)
             ) {
-              task.requested = nextAvailableDayIn(
+              task.requested = nextFittingStart(
                 project.calendar,
                 item.person,
                 item.to + 1,
+                task.n,
               );
               shifted++;
             }
@@ -6220,9 +6240,12 @@
       );
     }
     function downloadRecovery() {
+      const source =
+          session && recoveryIncomplete ? "cloud" : "local",
+        archiveKey = recoveryArchiveKey(source, session?.user);
       const raw =
+        localStorage.getItem(archiveKey) ||
         recoveryRaw ||
-        localStorage.getItem(key + ".recovery") ||
         localStorage.getItem(key);
       if (raw) downloadFile(raw, "gantpro-recovery.json", "application/json");
       else alert("Данных для восстановления нет.");
@@ -6747,6 +6770,21 @@
     try {
       lastBackupAt = Number(localStorage.getItem(lastGoodAtKey)) || null;
     } catch {}
+    try {
+      backupError = sessionStorage.getItem(backupErrorKey) || "";
+    } catch {}
+    function setBackupError(message) {
+      backupError = message;
+      try {
+        sessionStorage.setItem(backupErrorKey, message);
+      } catch {}
+    }
+    function clearBackupError() {
+      backupError = "";
+      try {
+        sessionStorage.removeItem(backupErrorKey);
+      } catch {}
+    }
     const label = () =>
       session ? syncText : localLoadWarning || "Хранение в браузере";
     function report(text, state) {
@@ -6907,7 +6945,8 @@
               recovered.dropped?.length ||
               recovered.teamDropped?.length),
         );
-        if (cloudPartial) archiveRecovery(JSON.stringify(row.workspace));
+        if (cloudPartial)
+          archiveRecovery(JSON.stringify(row.workspace), "cloud", auth.user);
         let next = normalizeWorkspace(
           recovered ||
             backup || {
@@ -6919,6 +6958,8 @@
         if (!submit.isConnected || !dlg.open) return;
         localDB = db;
         session = auth;
+        lastBackupAt =
+          Number(localStorage.getItem(cloudBackupAtKey(auth.user))) || null;
         writer = crypto.randomUUID();
         revision = row?.version;
         pendingVersion = null;
@@ -7078,17 +7119,27 @@
             teamChanges
               .map((item) => {
                 if (item.kind === "capacity")
+                  {
+                    const remoteSelected =
+                        item.status === "removed" ? " selected" : "",
+                      draftSelected =
+                        item.status === "removed" ? "" : " selected";
                   return (
                     "<li>" +
                     esc(item.name) +
                     '<select name="capacity:' +
                     esc(item.name) +
-                    '"><option value="remote">Сервер: ' +
+                    '"><option value="remote"' +
+                    remoteSelected +
+                    ">Сервер: " +
                     (item.remote == null ? "—" : item.remote + " ч") +
-                    '</option><option value="draft">Черновик: ' +
+                    '</option><option value="draft"' +
+                    draftSelected +
+                    ">Черновик: " +
                     (item.draft == null ? "—" : item.draft + " ч") +
                     "</option></select></li>"
                   );
+                  }
                 if (item.kind === "absence")
                   {
                     const absenceLabel = (value) =>
@@ -7107,9 +7158,13 @@
                     esc(item.name) +
                     ': <select name="absence:' +
                     esc(item.id) +
-                    '"><option value="remote">Сервер: ' +
+                    '"><option value="remote"' +
+                    (item.status === "removed" ? " selected" : "") +
+                    ">Сервер: " +
                     absenceLabel(item.remote) +
-                    '</option><option value="draft">Черновик: ' +
+                    '</option><option value="draft"' +
+                    (item.status === "removed" ? "" : " selected") +
+                    ">Черновик: " +
                     absenceLabel(item.draft) +
                     "</option></select></li>"
                   );
@@ -7186,9 +7241,9 @@
           localStorage.setItem(lastGoodKey, raw);
           localStorage.setItem(lastGoodAtKey, String(Date.now()));
           lastBackupAt = Date.now();
-          backupError = "";
+          clearBackupError();
         } catch (error) {
-          backupError = error.message;
+          setBackupError(error.message);
           toast("Резервная копия не обновлена: " + error.message, "err");
         }
         return;
@@ -7258,9 +7313,9 @@
             String(Date.now()),
           );
           lastBackupAt = Date.now();
-          backupError = "";
+          clearBackupError();
         } catch (error) {
-          backupError = error.message;
+          setBackupError(error.message);
           toast("Облачная резервная копия не обновлена: " + error.message, "err");
         }
         retrySeconds = 2;
@@ -7303,6 +7358,14 @@
           "</strong><div class=wide>" +
           esc(syncText) +
           "</div>" +
+          (recoveryIncomplete
+            ? btn(
+                "",
+                "Подтвердить восстановление и разрешить сохранение",
+                "confirmRecovery()",
+                "wide",
+              )
+            : "") +
           "<small class=wide>Изменения всех облачных проектов сохраняются автоматически. Для открытия свежих данных с другого устройства выйдите и войдите снова.</small>" +
           (dirty
             ? "<div class=wide>Изменения записаны в черновик этого браузера.</div>" +
@@ -7355,6 +7418,10 @@
       try {
         localStorage.removeItem(cloudBackupKey(previousUser));
       } catch {}
+      recoveryRaw =
+        localStorage.getItem(recoveryArchiveKey("local")) || "";
+      lastBackupAt =
+        Number(localStorage.getItem(lastGoodAtKey)) || null;
       session = null;
       pendingVersion = null;
       vault = null;
@@ -8003,9 +8070,9 @@
             : 0,
         absenceConflict =
           scenario.absenceFrom !== null &&
-          baselineTask &&
+          variantTask &&
           hasWorkingOverlap(
-            baselineTask,
+            variantTask,
             { from: scenario.absenceFrom, to: scenario.absenceTo },
             P.calendar,
           );
@@ -8031,14 +8098,6 @@
               esc(scenario.assignee) +
               "</b></div>"
             : "") +
-          (recoveryIncomplete
-            ? btn(
-                "",
-                "Подтвердить восстановление и разрешить сохранение",
-                "confirmRecovery()",
-                "wide",
-              )
-            : "") +
           (scenario.absenceFrom !== null
             ? '<div class="whatif-row"><span>Временный отпуск</span><b>' +
               short(scenario.absenceFrom) +
@@ -8059,10 +8118,11 @@
     }
     function confirmRecovery() {
       recoveryIncomplete = false;
-      syncText = "Supabase · Сохранено";
-      syncState = "saved";
+      dirty = true;
+      syncState = "saving";
+      syncText = "Восстановление подтверждено · Сохранение…";
       updateChip();
-      alert("Восстановление подтверждено. Теперь можно сохранять изменения.");
+      sync();
     }
     function applyWhatIf(taskId, scenario) {
       change(() => {
@@ -8084,7 +8144,7 @@
             note: "Добавлено из сценария",
           };
           teamState().absences.push(item);
-          if (P.calendar?.autoShift) shiftTasksForAbsence(item);
+          if (shiftTasksForAbsence(item)) recalcAllProjects();
         }
       });
     }
@@ -8644,6 +8704,12 @@
       ) {
         const source = copy(saved.team);
         const safeTeam = { absences: [], capacity: [], calendar: null };
+        if (source.absences != null && !Array.isArray(source.absences))
+          teamDropped.push({
+            kind: "absence",
+            name: "Отпуска команды",
+            error: "некорректный формат списка",
+          });
         for (const item of Array.isArray(source.absences)
           ? source.absences
           : []) {
@@ -8662,9 +8728,25 @@
             });
           }
         }
+        if (source.capacity != null && !Array.isArray(source.capacity))
+          teamDropped.push({
+            kind: "capacity",
+            name: "Нормы команды",
+            error: "некорректный формат списка",
+          });
+        const seenCapacity = new Set();
         for (const item of Array.isArray(source.capacity)
           ? source.capacity
           : []) {
+          if (item?.name && seenCapacity.has(item.name)) {
+            teamDropped.push({
+              kind: "capacity",
+              name: item.name,
+              error: "дубликат нормы",
+            });
+            continue;
+          }
+          if (item?.name) seenCapacity.add(item.name);
           try {
             validateTeam({
               absences: [],
@@ -8724,10 +8806,20 @@
         return null;
       }
     }
-    function archiveRecovery(raw) {
+    function recoveryArchiveKey(source, user) {
+      return (
+        key +
+        ".recovery." +
+        source +
+        (source === "cloud"
+          ? "." + String(user?.id || user?.email || "unknown")
+          : "")
+      );
+    }
+    function archiveRecovery(raw, source = "local", user = null) {
       recoveryRaw = raw;
       try {
-        const archiveKey = key + ".recovery";
+        const archiveKey = recoveryArchiveKey(source, user);
         localStorage.setItem(archiveKey, raw);
         return localStorage.getItem(archiveKey) === raw;
       } catch {
