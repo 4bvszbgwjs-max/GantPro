@@ -86,6 +86,34 @@ assert.equal(
   date("2026-12-18"),
   "отпуск внутри задачи должен сдвигать старт после отсутствия",
 );
+
+const shiftContext = vm.createContext({
+  taskHasPerson: (task, name) =>
+    task.a === name ||
+    (task.effort?.assignees || []).some((item) => item.name === name),
+  hasWorkingOverlap: () => true,
+  nextFittingStart: () => 999,
+});
+vm.runInContext(
+  block("function shiftTasksForAbsence(", "function recalcAllProjects(") +
+    "\n;globalThis.shiftTasksForAbsence = shiftTasksForAbsence;",
+  shiftContext,
+);
+const shiftTask = {
+  type: "task",
+  a: "A",
+  n: 2,
+  effort: { assignees: [{ name: "B", share: 1, role: "", rate: 0 }] },
+};
+shiftContext.allProjects = () => [
+  { calendar: { autoShift: true }, tasks: [shiftTask] },
+];
+shiftContext.shiftTasksForAbsence({ person: "B", to: 10 });
+assert.equal(
+  shiftTask.requested,
+  999,
+  "отпуск соисполнителя должен переносить задачу",
+);
 vm.runInContext(
   block("function applyWhatIf(", "function panelPicker") +
     "\n;globalThis.applyWhatIf = applyWhatIf;",

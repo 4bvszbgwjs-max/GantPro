@@ -2831,7 +2831,7 @@
           for (const task of project.tasks || [])
             if (
               task.type === "task" &&
-              task.a === item.person &&
+              taskHasPerson(task, item.person) &&
               hasWorkingOverlap(task, item, project.calendar)
             ) {
               task.requested = nextFittingStart(
@@ -2857,10 +2857,10 @@
       }
     }
     function absenceWarnings(task) {
-      if (!task.a || task.type === "group") return [];
+      if (task.type === "group") return [];
       return allAbsences().filter(
         (item) =>
-          item.person === task.a && hasWorkingOverlap(task, item),
+          taskHasPerson(task, item.person) && hasWorkingOverlap(task, item),
       );
     }
     function teamState() {
@@ -6202,6 +6202,12 @@
           if (!title) return alert("Укажите название проекта");
           clearFilter();
           const recovering = recoveryIncomplete || recoveryUnrecoverable;
+          const previousRecovery = {
+            incomplete: recoveryIncomplete,
+            unrecoverable: recoveryUnrecoverable,
+            details: [...recoveryDetails],
+            text: syncText,
+          };
           if (recovering) {
             recoveryIncomplete = false;
             recoveryUnrecoverable = false;
@@ -6209,7 +6215,7 @@
             syncText = "Новый проект после восстановления · Сохранение…";
             updateChip();
           }
-          change(
+          const changed = change(
              () =>
                (db.i =
                  db.projects.push({
@@ -6218,6 +6224,14 @@
                    tasks: [],
                  }) - 1),
           );
+          if (!changed) {
+            recoveryIncomplete = previousRecovery.incomplete;
+            recoveryUnrecoverable = previousRecovery.unrecoverable;
+            recoveryDetails = previousRecovery.details;
+            syncText = previousRecovery.text;
+            updateChip();
+            return;
+          }
           if (recovering) {
             dirty = true;
             sync();
@@ -6856,14 +6870,34 @@
         )
       )
         return;
-      change(() =>
+      const original = new Map(
+        [...new Set(overloaded)].map((task) => [
+          task,
+          { requested: task.requested, s: task.s },
+        ]),
+      );
+      let improved = false;
+      const changed = change(() => {
         [...new Set(overloaded)].forEach((task) => {
           const next = P.calendar ? workDate(task.s, 1) : task.s + 1;
           if (P.calendar) task.requested = next;
           else task.s = next;
-        }),
-      );
+        });
+        calc();
+        improved = overloadedNow().length < overloaded.length;
+        if (!improved)
+          for (const [task, state] of original) {
+            task.requested = state.requested;
+            task.s = state.s;
+          }
+      });
+      if (!changed) return;
       const remaining = overloadedNow();
+      if (!improved)
+        return toast(
+          "Выравнивание не применено: сдвиг задач не уменьшает перегрузку.",
+          "err",
+        );
       toast(
         remaining.length
           ? "Сдвинуто " +
@@ -7056,6 +7090,12 @@
         return;
       clearFilter();
       const recovering = recoveryIncomplete || recoveryUnrecoverable;
+      const previousRecovery = {
+        incomplete: recoveryIncomplete,
+        unrecoverable: recoveryUnrecoverable,
+        details: [...recoveryDetails],
+        text: syncText,
+      };
       if (recovering) {
         recoveryIncomplete = false;
         recoveryUnrecoverable = false;
@@ -7063,13 +7103,21 @@
         syncText = "Восстановление из резервной копии · Сохранение…";
         updateChip();
       }
-      change(() => {
+      const changed = change(() => {
         db = {
           i: workspace.i,
           projects: copy(workspace.projects),
           team: copy(workspace.team),
         };
       });
+      if (!changed) {
+        recoveryIncomplete = previousRecovery.incomplete;
+        recoveryUnrecoverable = previousRecovery.unrecoverable;
+        recoveryDetails = previousRecovery.details;
+        syncText = previousRecovery.text;
+        updateChip();
+        return;
+      }
       if (recovering) {
         dirty = true;
         sync();
@@ -9518,7 +9566,12 @@
         if (key === "share")
           item.share = Math.min(1, Math.max(0, Number(value) / 100 || 0));
         else if (key === "rate") item.rate = Math.max(0, Number(value) || 0);
-        else item[key] = String(value || "").slice(0, 120);
+        else {
+          const previousName = item.name;
+          item[key] = String(value || "").slice(0, 120);
+          if (key === "name" && index === 0 && x.a === previousName)
+            x.a = item.name;
+        }
         applyEffortDuration(x);
       });
     }
