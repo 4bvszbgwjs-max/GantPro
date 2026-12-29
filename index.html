@@ -6765,6 +6765,7 @@
       syncState = "saved",
       recoveryIncomplete = false,
       recoveryUnrecoverable = false,
+      recoveryDetails = [],
       lastSyncedAt = null,
       lastBackupAt = null,
       backupError = "",
@@ -6990,6 +6991,13 @@
         pendingVersion = null;
         conflict = dirty = false;
         recoveryIncomplete = Boolean(useBackup || cloudPartial);
+        recoveryDetails = [
+          ...(recovered?.dropped || []),
+          ...(recovered?.teamDropped || []),
+        ]
+          .map((item) => item.name)
+          .filter(Boolean)
+          .slice(0, 20);
         recoveryUnrecoverable = Boolean(
           row?.workspace && !useBackup && !recovered,
         );
@@ -7402,6 +7410,11 @@
                 "confirmRecovery()",
                 "wide",
               )
+            : "") +
+          (recoveryDetails.length
+            ? "<div class=wide>Исключено при восстановлении: " +
+              esc(recoveryDetails.join(", ")) +
+              "</div>"
             : "") +
           "<small class=wide>Изменения всех облачных проектов сохраняются автоматически. Для открытия свежих данных с другого устройства выйдите и войдите снова.</small>" +
           (dirty
