@@ -114,13 +114,13 @@
   }
 
   function remaining(task, tasks) {
-    const plan = estimate(task, tasks) ?? planned(task, tasks);
+    const plan = planned(task, tasks);
     const spent = actualSum(task, tasks);
     return plan == null || spent == null ? null : plan - spent;
   }
 
   function variance(task, tasks) {
-    const plan = estimate(task, tasks) ?? planned(task, tasks);
+    const plan = planned(task, tasks);
     const spent = actualSum(task, tasks);
     return plan == null || spent == null ? null : spent - plan;
   }
@@ -148,7 +148,7 @@
 
   function forecast(task, tasks) {
     if (!task || task.type === "mile") return null;
-    if (task.type === "group") return estimate(task, tasks);
+    if (task.type === "group") return planned(task, tasks);
     const effort = normalizeEffort(task);
     if (!effort || effort.estimate == null) return planned(task, tasks);
     const spent = actual(task) || 0;
@@ -226,7 +226,8 @@
     }
     return (Array.isArray(task.logs) ? task.logs : []).reduce((total, entry) => {
       const name = entry.assignee ?? task.a;
-      return total + Math.max(0, finite(entry.hours)) * rateFor(task, name);
+      const rate = Number.isFinite(entry.rate) ? entry.rate : rateFor(task, name);
+      return total + Math.max(0, finite(entry.hours)) * Math.max(0, rate);
     }, 0);
   }
 

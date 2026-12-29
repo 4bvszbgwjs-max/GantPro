@@ -16,7 +16,7 @@
         sans-serif;
       --line: #e4e9f1;
       --blue: #2768ed;
-      --left: 510px;
+      --left: 564px;
       --h: 46px;
     }
     button,
@@ -175,7 +175,7 @@
     }
     .left {
       display: grid;
-      grid-template-columns: 42px 1fr 54px 74px 74px 53px;
+      grid-template-columns: 42px 1fr 54px 74px 74px 54px 53px;
       width: var(--left);
       align-items: center;
       background: white;
@@ -1143,7 +1143,7 @@
     }
     .left {
       display: grid;
-      grid-template-columns: 42px 1fr 54px 74px 74px 53px;
+      grid-template-columns: 42px 1fr 54px 74px 74px 54px 53px;
       width: var(--left);
       align-items: center;
       background: #fff;
@@ -2761,15 +2761,7 @@
       return absenceOn(person, date) ? 0 : capacity(person);
     }
     function absencePeople() {
-      return [
-        ...new Set([
-          ...allProjects().flatMap((project) =>
-            (project.tasks || []).map((task) => task.a),
-          ),
-          ...allAbsences().map((item) => item.person),
-          ...teamState().capacity.map((item) => item.name),
-        ]),
-      ].sort();
+      return allPeople();
     }
     function absenceDays(item) {
       let count = 0;
@@ -2809,20 +2801,26 @@
       return date;
     }
     function nextFittingStart(calendar, person, from, duration) {
-      let candidate = from;
-      for (let attempts = 0; attempts < 3650; attempts++, candidate++) {
+      let candidate = nextAvailableDayIn(calendar, person, from);
+      const needed = Math.max(1, Number(duration) || 1);
+      for (let attempts = 0; attempts < 3650; attempts++) {
         let date = candidate,
-          left = Math.max(1, Number(duration) || 1);
+          left = needed,
+          blocked = null;
         while (left) {
-          if (
-            !calendarCore.workingDay(calendar, date) ||
-            absenceOn(person, date)
-          )
+          if (!calendarCore.workingDay(calendar, date)) {
+            date++;
+            continue;
+          }
+          if (absenceOn(person, date)) {
+            blocked = date;
             break;
+          }
           left--;
           date++;
         }
         if (!left) return candidate;
+        candidate = nextAvailableDayIn(calendar, person, blocked + 1);
       }
       throw Error("Не удалось найти свободный рабочий период в ближайшие 10 лет");
     }
@@ -2892,8 +2890,13 @@
     function allPeople() {
       const names = new Set();
       for (const project of allProjects())
-        for (const task of project.tasks || [])
+        for (const task of project.tasks || []) {
           if (task.a) names.add(task.a);
+          for (const person of effortCore.assignees(task))
+            if (person.name) names.add(person.name);
+          for (const entry of task.logs || [])
+            if (entry.assignee) names.add(entry.assignee);
+        }
       for (const item of allAbsences()) if (item.person) names.add(item.person);
       for (const item of teamState().capacity)
         if (item.name) names.add(item.name);
@@ -3021,6 +3024,34 @@
     function workingDaysBetween(from, to) {
       return workingDaysBetweenIn(teamCalendar(), from, to);
     }
+    function effortHoursForDay(task, project, assignment, date) {
+      const share = Math.max(0, Number(assignment.share) || 0),
+        daily = Math.max(0, Number(task.h) || 0) * share;
+      if (!daily || date < task.s || date > projectTaskEnd(task, project))
+        return 0;
+      const effort = effortCore.normalizeEffort(task);
+      if (
+        !effort ||
+        effort.estimate == null ||
+        effort.mode === "fixed_duration"
+      )
+        return daily;
+      const people = effortCore.assignees(task);
+      const totalShare = people.reduce(
+        (sum, person) => sum + Math.max(0, Number(person.share) || 0),
+        0,
+      );
+      if (!totalShare) return 0;
+      let remaining = effort.estimate * (share / totalShare);
+      for (let day = task.s; day <= date; day++) {
+        if (!calendarCore.workingDay(project.calendar, day)) continue;
+        const part = Math.min(remaining, daily);
+        if (day === date) return part;
+        remaining -= part;
+        if (remaining <= 0) return 0;
+      }
+      return 0;
+    }
     function plannedEntries(person, from, to, exclude) {
       const result = [];
       for (const project of allProjects()) {
@@ -3044,16 +3075,17 @@
           if (start > finish) continue;
           const days = workingDaysBetweenIn(project.calendar, start, finish);
           if (!days) continue;
+          let hours = 0;
+          for (let date = start; date <= finish; date++)
+            hours += effortHoursForDay(task, project, assignment, date);
+          if (!hours) continue;
           result.push({
             project,
             task,
             from: start,
             to: finish,
             days,
-            hours:
-              days *
-              (Number(task.h) || 0) *
-              Math.max(0, Number(assignment.share) || 0),
+            hours,
           });
         }
       }
@@ -3255,6 +3287,7 @@
         if (done.has(task)) return;
         if (pending.has(task)) throw Error("Циклическая зависимость");
         pending.add(task);
+        delete task.scheduleWarning;
         const start = P.calendar ? (task.requested ?? task.s) : task.s;
         if (!validDate(start))
           throw Error("Дата за пределами допустимого диапазона");
@@ -3266,6 +3299,7 @@
           visit(previous);
           task.s = Math.max(task.s, requirement(task, previous, id));
         }
+        const dependencyStart = task.s;
         if (!Number.isSafeInteger(task.s) || Math.abs(task.s - today) > 36500)
           throw Error("Дата за пределами допустимого диапазона");
         if (
@@ -3275,10 +3309,19 @@
           task.s = workDate(task.constraintStart);
         if (task.pinEnd && Number.isFinite(task.constraintEnd))
           task.s = workDate(
-            workDate(task.constraintEnd),
+            task.constraintEnd,
             -Math.max(0, Math.max(1, task.n) - 1),
           );
         if (task.type === "task") applyEffortDuration(task, true);
+        if (task.pinStart && task.s < dependencyStart)
+          task.scheduleWarning =
+            "Фиксированное начало раньше зависимости: " +
+            iso(dependencyStart) +
+            ".";
+        if (task.pinEnd && !working(task.constraintEnd))
+          task.scheduleWarning =
+            (task.scheduleWarning ? task.scheduleWarning + " " : "") +
+            "Фиксированное окончание приходится на нерабочий день.";
         ends.set(task.id, workDate(task.s, Math.max(0, task.n - 1)));
         pending.delete(task);
         done.add(task);
@@ -4201,7 +4244,7 @@
         );
       origin = first - 2;
       let count = Math.max(
-          Math.ceil(($("#view").clientWidth - 510) / D),
+          Math.ceil(($("#view").clientWidth - 564) / D),
           last - origin + 12,
         ),
         w = count * D,
@@ -4362,6 +4405,8 @@
               "</div><div>" +
               short(end(x)) +
               "</div><div>" +
+              esc(effortCell(x)) +
+              "</div><div>" +
               x.p +
               '%</div></div><div class=track style="width:' +
               w +
@@ -4386,7 +4431,7 @@
         "px;--sat:" +
         sat * D +
         'px;--week:linear-gradient(to right,#f5f7fb 28.57%,transparent 28.57%)"><div class="row head"><div class=left>' +
-        ["№", "Название задачи", "Кто", "Начало", "Конец", "%"]
+        ["№", "Название задачи", "Кто", "Начало", "Конец", "Чел·ч", "%"]
           .map((t) => "<div>" + t + "</div>")
           .join("") +
         '</div><div class=axis style="width:' +
@@ -4395,7 +4440,7 @@
         head +
         "</div></div>" +
         rows +
-        '<svg class=line style="left:510px;top:64px" width="' +
+        '<svg class=line style="left:564px;top:64px" width="' +
         w +
         '" height="' +
         h +
@@ -4535,14 +4580,14 @@
         "</tr>" +
         people
           .map((name) => {
-            let b = a.filter((x) => x.a == name);
+            let b = a.filter((x) => taskHasPerson(x, name));
             return (
               "<tr><td>" +
               avatar(name) +
               " " +
               esc(name || "Без исполнителя") +
               "</td><td>" +
-              number(total(b, (task) => task.h * task.n)) +
+              number(total(b, (task) => taskPlanned(task, a))) +
               "</td><td>" +
               number(actualHours(a, name)) +
               "</td><td>" +
@@ -4550,12 +4595,15 @@
               "</td>" +
               days
                 .map((d) => {
-                  let h = b.reduce(
-                    (s, x) =>
-                      s +
-                      (x.n && d >= x.s && d <= end(x) && working(d) ? x.h : 0),
-                    0,
-                  );
+                  let h = b.reduce((sum, task) => {
+                    const assignment = taskAssignment(task, name);
+                    return (
+                      sum +
+                      (assignment
+                        ? effortHoursForDay(task, P, assignment, d)
+                        : 0)
+                    );
+                  }, 0);
                   const away = absenceOn(name, d),
                     available = away ? 0 : capacity(name),
                     over = h > available,
@@ -4982,7 +5030,7 @@
       ["effort", "Трудоёмкость, чел·ч", (x) => effortCell(x)],
       ["days", "Дней", (x) => x.n],
       ["progress", "%", (x) => x.p],
-      ["hours", "Часы", (x) => x.n * x.h],
+      ["hours", "Часы", (x) => taskPlanned(x, T)],
       ["fact", "Фактические часы", (x) => hours(x)],
       ["effortEstimate", "Заявлено, чел·ч", (x) => effortValue(x, "estimate")],
       ["effortPlanned", "Запланировано, чел·ч", (x) => effortValue(x, "planned")],
@@ -5053,6 +5101,21 @@
       if (kind === "actualCost") return effortCore.actualCost(task, T);
       return null;
     }
+    function taskPlanned(task, tasks = T) {
+      return (
+        effortCore.planned(task, tasks) ??
+        Math.max(0, Number(task?.n) || 0) * Math.max(0, Number(task?.h) || 0)
+      );
+    }
+    function taskHasPerson(task, name) {
+      return (
+        task?.a === name ||
+        effortCore.assignees(task).some((item) => item.name === name)
+      );
+    }
+    function taskAssignment(task, name) {
+      return effortCore.assignees(task).find((item) => item.name === name);
+    }
     function effortCell(task) {
       const value = effortRaw(task, "estimate");
       return value == null ? "—" : effortCore.formatEffort(value);
@@ -5066,7 +5129,7 @@
     }
     function setEffortEstimate(task, value) {
       const effort = effortCore.normalizeEffort(task) || {
-        mode: "fixed_effort",
+        mode: "fixed_duration",
         estimate: null,
         deadline: null,
         assignees: [],
@@ -5075,8 +5138,6 @@
         value === "" || value == null || !Number.isFinite(Number(value))
           ? null
           : Math.max(0, Number(value));
-      if (effort.estimate != null && effort.mode === "fixed_duration")
-        effort.mode = "fixed_effort";
       task.effort = effort;
     }
     function peopleIn(tasks) {
@@ -5084,6 +5145,9 @@
         ...new Set(
           tasks.flatMap((task) => [
             task.a,
+            ...effortCore
+              .assignees(task)
+              .map((item) => item.name),
             ...(task.logs || []).map((entry) => entry.assignee ?? task.a),
           ]),
         ),
@@ -5343,7 +5407,7 @@
           "Часы · факт / план",
           number(total(tasks, hours)) +
             " / " +
-            number(total(tasks, (task) => task.h * task.n)),
+            number(total(tasks, (task) => taskPlanned(task, tasks))),
         ],
         ["Плановые затраты", number(total(tasks, (task) => task.cost)) + " ₽"],
         [
@@ -5488,12 +5552,12 @@
             "Отпуск, раб. дн.",
           ],
           people.map((person) => {
-            const assigned = tasks.filter((task) => task.a === person);
+            const assigned = tasks.filter((task) => taskHasPerson(task, person));
             return [
               avatar(person) + " " + esc(person || "Без исполнителя"),
               assigned.length,
               assigned.filter((task) => state(task) === 2).length,
-              number(total(assigned, (task) => task.n * task.h)),
+              number(total(assigned, (task) => taskPlanned(task, tasks))),
               number(actualHours(tasks, person)),
               absenceDaysFor(person),
             ];
@@ -5672,6 +5736,12 @@
         return alert("Вехи и этапы не учитывают рабочее время. Выберите обычную задачу.");
       const tasks = leaves.filter((task) => task.type === "task");
       if (!tasks.length) return alert("Сначала добавьте задачу.");
+      const people = [
+        ...new Set([
+          ...allPeople(),
+          ...(target ? effortCore.assignees(target).map((item) => item.name) : []),
+        ]),
+      ].sort((a, b) => a.localeCompare(b, "ru"));
       modal(
         "Запись времени",
         select(
@@ -5681,6 +5751,13 @@
           "",
           "wide",
         ) +
+          select(
+            "Исполнитель",
+            "assignee",
+            people.map((name) => opt(name, name, target?.a || people[0])).join(""),
+            "required",
+            "wide",
+          ) +
           field("Дата", "date", iso(today), "date", "required") +
           field(
             "Часы",
@@ -5693,11 +5770,17 @@
         (fields) =>
           change(() => {
             const task = find(fields.task);
+            const assignee = fields.assignee || task.a;
+            const effort = effortCore.normalizeEffort(task);
+            const person = effort?.assignees.find(
+              (item) => item.name === assignee,
+            );
             (task.logs ||= []).push({
               id: uid(),
               date: Date.parse(fields.date) / day,
               hours: +fields.hours,
-              assignee: task.a,
+              assignee,
+              rate: person?.rate || 0,
               note: fields.note,
             });
           }),
@@ -6118,6 +6201,14 @@
           const title = String(f.title || "").trim().slice(0, 200);
           if (!title) return alert("Укажите название проекта");
           clearFilter();
+          const recovering = recoveryIncomplete || recoveryUnrecoverable;
+          if (recovering) {
+            recoveryIncomplete = false;
+            recoveryUnrecoverable = false;
+            recoveryDetails = [];
+            syncText = "Новый проект после восстановления · Сохранение…";
+            updateChip();
+          }
           change(
              () =>
                (db.i =
@@ -6127,6 +6218,10 @@
                    tasks: [],
                  }) - 1),
           );
+          if (recovering) {
+            dirty = true;
+            sync();
+          }
         },
         "",
         "Создать",
@@ -6721,35 +6816,37 @@
       );
     }
     function levelLoad() {
-      const candidates = leaves.filter(
-        (task) =>
-          task.type === "task" &&
-          !task.pinStart &&
-          !task.pinEnd &&
-          Number.isFinite(task.s),
-      );
-      const overloaded = [];
-      for (const task of candidates) {
-        const people = effortCore.assignees(task).map((item) => ({ ...item }));
-        if (task.a && !people.some((item) => item.name === task.a))
-          people.push({ name: task.a, share: 1, role: "", rate: 0 });
-        for (const person of people) {
-          let found = false;
-          for (let date = task.s; date <= end(task); date++) {
-            if (
-              dayLoad(person.name, date) >
-              dayAvailability(person.name, date) + 0.01
-            ) {
-              found = true;
-              break;
-            }
-          }
-          if (found) {
-            overloaded.push(task);
-            break;
-          }
+      function overloadedNow() {
+        const candidates = leaves.filter(
+          (task) =>
+            task.type === "task" &&
+            !task.pinStart &&
+            !task.pinEnd &&
+            Number.isFinite(task.s),
+        );
+        const result = [];
+        for (const task of candidates) {
+          const people = effortCore
+            .assignees(task)
+            .map((item) => ({ ...item }));
+          if (task.a && !people.some((item) => item.name === task.a))
+            people.push({ name: task.a, share: 1, role: "", rate: 0 });
+          if (
+            people.some((person) => {
+              for (let date = task.s; date <= end(task); date++)
+                if (
+                  dayLoad(person.name, date) >
+                  dayAvailability(person.name, date) + 0.01
+                )
+                  return true;
+              return false;
+            })
+          )
+            result.push(task);
         }
+        return result;
       }
+      const overloaded = overloadedNow();
       if (!overloaded.length) return toast("Перегрузок не найдено", "info");
       if (
         !confirm(
@@ -6766,13 +6863,23 @@
           else task.s = next;
         }),
       );
+      const remaining = overloadedNow();
       toast(
-        "Загрузка выровнена: сдвинуто " + new Set(overloaded).size + " задач",
+        remaining.length
+          ? "Сдвинуто " +
+            new Set(overloaded).size +
+            " задач, но перегрузка сохраняется у " +
+            remaining.length +
+            ". Уменьшите объём или добавьте ресурс."
+          : "Загрузка выровнена: сдвинуто " +
+            new Set(overloaded).size +
+            " задач",
+        remaining.length ? "err" : "info",
       );
     }
     function baselineMenu() {
       const baselines = P.baselines || [];
-      const current = total(leaves, (task) => task.n * task.h);
+      const current = total(leaves, (task) => taskPlanned(task, leaves));
       const currentEffort = total(
         leaves,
         (task) =>
@@ -6948,6 +7055,14 @@
       )
         return;
       clearFilter();
+      const recovering = recoveryIncomplete || recoveryUnrecoverable;
+      if (recovering) {
+        recoveryIncomplete = false;
+        recoveryUnrecoverable = false;
+        recoveryDetails = [];
+        syncText = "Восстановление из резервной копии · Сохранение…";
+        updateChip();
+      }
       change(() => {
         db = {
           i: workspace.i,
@@ -6955,6 +7070,10 @@
           team: copy(workspace.team),
         };
       });
+      if (recovering) {
+        dirty = true;
+        sync();
+      }
     }
     function downloadFile(data, filename, type) {
       const a = document.createElement("a");
@@ -8114,6 +8233,14 @@
                 "wide",
               )
             : "") +
+          (recoveryIncomplete || recoveryUnrecoverable
+            ? btn(
+                "",
+                "Загрузить проверенную резервную копию",
+                "file.click()",
+                "wide",
+              )
+            : "") +
           (recoveryDetails.length
             ? "<div class=wide>Исключено при восстановлении: " +
               esc(recoveryDetails.join(", ")) +
@@ -8620,9 +8747,7 @@
     function assignmentCandidates(task) {
       const from = task.s,
         to = end(task),
-        taskHours =
-          workingDaysBetweenIn(P.calendar, from, to) *
-          Math.max(0, Number(task.h) || 0);
+        taskHours = taskPlanned(task, T);
       return allPeople()
         .map((name) => {
           const entries = plannedEntries(name, from, to, {
@@ -8934,6 +9059,7 @@
           else task.s += scenario.days;
         }
         if (scenario.assignee) assignTask(task, scenario.assignee);
+        calc();
         if (scenario.absenceFrom !== null) {
           const item = {
             id: uid(),
@@ -9403,10 +9529,15 @@
       mutatePanelTask(x, () => {
         const effort = ensureEffort(x);
         if (effort.assignees.length >= 50) return;
+        const base = x.a || "Сотрудник";
+        let name = base,
+          suffix = 2;
+        while (effort.assignees.some((item) => item.name === name))
+          name = base + " " + suffix++;
         effort.assignees.push({
-          name: x.a || "Сотрудник",
-          share: 1,
-          role: "",
+          name,
+          share: 0.5,
+          role: "Соисполнитель",
           rate: 0,
         });
         applyEffortDuration(x);
@@ -9428,6 +9559,11 @@
       if (!effort) return;
       if (effort.mode === "fixed_effort" && effort.estimate > 0) {
         const daily = effortCore.packageHours(x);
+        if (!(daily > 0)) {
+          x.scheduleWarning =
+            "Невозможно рассчитать срок: доступность исполнителей 0 ч/день.";
+          return;
+        }
         const duration = effortCore.durationFor(effort.estimate, daily);
         if (duration > 3650)
           throw Error("Расчётная длительность задачи превышает 3650 дней");
@@ -9444,7 +9580,7 @@
             workingDaysBetweenIn(
               P.calendar,
               workDate(start),
-              workDate(effort.deadline),
+              effort.deadline,
             ),
           );
         else x.n = 1;
@@ -9609,6 +9745,9 @@
         '%"></div></div><small class="muted">Прогресс задачи: ' +
         Math.min(100, Math.max(0, Number(x.p) || 0)) +
         "%. Прогресс трудозатрат рассчитывается отдельно.</small>"
+        + (x.scheduleWarning
+          ? '<p class="load-warning">' + esc(x.scheduleWarning) + "</p>"
+          : "")
       );
     }
     let columnsDraft = null;
@@ -9789,9 +9928,19 @@
             name: "Отпуска команды",
             error: "некорректный формат списка",
           });
+        const seenAbsence = new Set();
         for (const item of Array.isArray(source.absences)
           ? source.absences
           : []) {
+          if (item?.id && seenAbsence.has(item.id)) {
+            teamDropped.push({
+              kind: "absence",
+              name: item.person || "Без сотрудника",
+              error: "дубликат отсутствия",
+            });
+            continue;
+          }
+          if (item?.id) seenAbsence.add(item.id);
           try {
             validateTeam({
               absences: [item],

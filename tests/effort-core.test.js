@@ -138,7 +138,7 @@ assert.equal(
 const actualCost = {
   ...multi,
   logs: [
-    { id: "a", date: 1, hours: 10, assignee: "Иванов" },
+    { id: "a", date: 1, hours: 10, assignee: "Иванов", rate: 1000 },
     { id: "b", date: 2, hours: 4, assignee: "Петров" },
   ],
 };
@@ -146,6 +146,12 @@ assert.equal(
   effortCore.actualCost(actualCost, [actualCost]),
   18000,
   "фактическая стоимость считается по фактическим часам",
+);
+multi.effort.assignees[0].rate = 9999;
+assert.equal(
+  effortCore.actualCost(actualCost, [actualCost]),
+  18000,
+  "изменение текущей ставки не должно менять стоимость уже записанных часов",
 );
 
 const durationOnly = {
@@ -169,5 +175,29 @@ assert.equal(effortCore.remaining(tasks[1], tasks), 13.5);
 assert.equal(effortCore.variance(tasks[1], tasks), -13.5);
 assert.equal(effortCore.actualSum(group, tasks), 10.5);
 assert.equal(effortCore.remaining(group, tasks), 54);
+
+const fallbackGroup = { ...group, id: "fallback-group" };
+const fallbackTask = {
+  ...tasks[1],
+  id: "fallback-task",
+  parent: fallbackGroup.id,
+  effort: {
+    mode: "fixed_duration",
+    estimate: null,
+    deadline: null,
+    assignees: [{ name: "Иванов", share: 1, role: "", rate: 0 }],
+  },
+  logs: [],
+};
+assert.equal(
+  effortCore.remaining(fallbackGroup, [fallbackGroup, fallbackTask]),
+  40,
+  "итог этапа должен учитывать задачи без ручной оценки",
+);
+assert.equal(
+  effortCore.forecast(fallbackGroup, [fallbackGroup, fallbackTask]),
+  40,
+  "прогноз этапа должен учитывать задачи без ручной оценки",
+);
 
 console.log("effort-core: ok");

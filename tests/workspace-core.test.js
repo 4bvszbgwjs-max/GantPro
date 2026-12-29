@@ -31,6 +31,13 @@ const context = vm.createContext({
   },
   validateProject: () => {},
   uid: () => "p1",
+  recoveryIncomplete: false,
+  recoveryUnrecoverable: false,
+  recoveryDetails: [],
+  syncText: "",
+  dirty: false,
+  updateChip: () => {},
+  sync: () => {},
 });
 
 vm.runInContext(

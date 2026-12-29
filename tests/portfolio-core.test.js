@@ -33,14 +33,58 @@ vm.runInContext(
   context,
 );
 vm.runInContext(
-  block("function plannedEntries(", "function plannedHours(") +
+  block("function effortHoursForDay(", "function plannedHours(") +
     "\n;globalThis.plannedEntries = plannedEntries;",
+  context,
+);
+vm.runInContext(
+  block("function taskPlanned(", "function taskHasPerson(") +
+    "\n;globalThis.taskPlanned = taskPlanned;",
   context,
 );
 vm.runInContext(
   block("function assignTask(", "const total") +
     "\n;globalThis.assignTask = assignTask;",
   context,
+);
+const fittingContext = {
+  calendarCore: context.calendarCore,
+  absenceOn: () => null,
+};
+vm.createContext(fittingContext);
+vm.runInContext(
+  block("function nextAvailableDayIn(", "function shiftTasksForAbsence(") +
+    "\n;globalThis.nextFittingStart = nextFittingStart;",
+  fittingContext,
+);
+const plainCalendar = {
+  days: [1, 2, 3, 4, 5],
+  exceptions: [],
+  workdays: [],
+  production: null,
+};
+const fitted = fittingContext.nextFittingStart(
+  plainCalendar,
+  "Иванов",
+  date("2026-12-14"),
+  10,
+);
+assert.equal(
+  fitted,
+  date("2026-12-14"),
+  "десять рабочих дней не должны искать непрерывный календарный период",
+);
+fittingContext.absenceOn = (person, day) =>
+  person === "Иванов" && day === date("2026-12-17");
+assert.equal(
+  fittingContext.nextFittingStart(
+    plainCalendar,
+    "Иванов",
+    date("2026-12-14"),
+    6,
+  ),
+  date("2026-12-18"),
+  "отпуск внутри задачи должен сдвигать старт после отсутствия",
 );
 vm.runInContext(
   block("function applyWhatIf(", "function panelPicker") +
@@ -106,7 +150,7 @@ assert.equal(
 const saturdayProject = {
   id: "saturday-project",
   name: "Проект с рабочей субботой",
-  calendar: { ...calendar, days: [0, 1, 2, 3, 4, 5] },
+  calendar: { ...calendar, days: [1, 2, 3, 4, 5, 6] },
   tasks: [
     {
       id: "saturday-task",
@@ -130,6 +174,37 @@ assert.equal(
   saturdayEntry.hours,
   16,
   "плановая загрузка должна использовать рабочие дни календаря проекта",
+);
+
+const fixedEffortProject = {
+  id: "fixed-effort-project",
+  name: "Фиксированная трудоёмкость",
+  calendar,
+  tasks: [
+    {
+      id: "fixed-effort-task",
+      type: "task",
+      name: "Десять часов",
+      a: "Анна",
+      s: date("2026-12-14"),
+      n: 2,
+      h: 8,
+      dep: [],
+      effort: {
+        mode: "fixed_effort",
+        estimate: 10,
+        deadline: null,
+        assignees: [{ name: "Анна", share: 1, role: "", rate: 0 }],
+      },
+    },
+  ],
+};
+context.allProjects = () => [fixedEffortProject];
+assert.equal(
+  context.plannedEntries("Анна", date("2026-12-14"), date("2026-12-20"))[0]
+    .hours,
+  10,
+  "фиксированная трудоёмкость не должна резервировать две полные смены",
 );
 
 const milestoneProject = {
@@ -164,7 +239,9 @@ const assignmentTask = {
   logs: [{ id: "old-log", hours: 3 }],
 };
 const assignmentTasks = [assignmentTask];
+context.T = assignmentTasks;
 context.P = { absences: [], calendar: null };
+context.calc = () => {};
 context.find = (id) => assignmentTasks.find((task) => task.id === id);
 context.change = (fn) => fn();
 context.teamState = () => ({ absences: [] });
