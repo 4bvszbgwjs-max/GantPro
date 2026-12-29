@@ -200,4 +200,84 @@ assert.equal(
   "прогноз этапа должен учитывать задачи без ручной оценки",
 );
 
+const fixedFinish = {
+  id: "fixed-finish",
+  type: "task",
+  parent: "",
+  name: "Фиксированная дата",
+  a: "Иван",
+  n: 2,
+  h: 8,
+  p: 0,
+  logs: [],
+  effort: {
+    mode: "fixed_finish",
+    estimate: 10,
+    deadline: null,
+    assignees: [{ name: "Иван", share: 1, role: "", rate: 1000 }],
+  },
+};
+assert.equal(
+  effortCore.planned(fixedFinish, [fixedFinish]),
+  10,
+  "fixed_finish должен использовать заявленную трудоёмкость",
+);
+
+const duplicateAssignees = {
+  ...fixedFinish,
+  id: "duplicate-assignees",
+  effort: {
+    ...fixedFinish.effort,
+    assignees: [
+      { name: " Иван ", share: 0.5, role: "", rate: 1000 },
+      { name: "иван", share: 0.5, role: "", rate: 1200 },
+    ],
+  },
+};
+assert.equal(
+  effortCore.assignees(duplicateAssignees).length,
+  1,
+  "основной исполнитель не должен дублироваться",
+);
+assert.equal(
+  effortCore.assignees(duplicateAssignees)[0].share,
+  1,
+  "доли дубликатов должны сливаться",
+);
+
+const forecastGroup = { ...group, id: "forecast-group" };
+assert.equal(
+  effortCore.forecast(forecastGroup, [
+    forecastGroup,
+    leaf("f20", "forecast-group", 20),
+    leaf("f12", "forecast-group", 12),
+  ]),
+  32,
+  "прогноз этапа должен суммировать прогнозы задач",
+);
+assert.equal(
+  effortCore.loadPercent(
+    fixedFinish,
+    [fixedFinish],
+    null,
+    null,
+    null,
+    () => 0,
+  ),
+  null,
+  "при нулевой доступности загрузка не должна показывать число",
+);
+assert.equal(
+  effortCore.loadPercent(
+    fixedFinish,
+    [fixedFinish],
+    null,
+    null,
+    null,
+    () => 20,
+  ),
+  50,
+  "загрузка должна считаться от фактической доступности",
+);
+
 console.log("effort-core: ok");

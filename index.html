@@ -2522,6 +2522,7 @@
   <script src="src/planning-core.js"></script>
   <script src="src/effort-core.js"></script>
   <script src="src/ui-core.js"></script>
+  <script src="src/cloud-core.js"></script>
   <script src="src/storage-core.js"></script>
   <script>
     const $ = (s) => document.querySelector(s),
@@ -2834,11 +2835,20 @@
               taskHasPerson(task, item.person) &&
               hasWorkingOverlap(task, item, project.calendar)
             ) {
+              const effort = effortCore.normalizeEffort(task),
+                duration =
+                  effort?.mode === "fixed_effort" &&
+                  effort.estimate != null
+                    ? effortCore.durationFor(
+                        effort.estimate,
+                        effortCore.packageHours(task),
+                      )
+                    : task.n;
               task.requested = nextFittingStart(
                 project.calendar,
                 item.person,
                 item.to + 1,
-                task.n,
+                duration,
               );
               shifted++;
             }
@@ -3029,6 +3039,7 @@
         daily = Math.max(0, Number(task.h) || 0) * share;
       if (!daily || date < task.s || date > projectTaskEnd(task, project))
         return 0;
+      if (!calendarCore.workingDay(project?.calendar, date)) return 0;
       const effort = effortCore.normalizeEffort(task);
       if (
         !effort ||
@@ -3063,12 +3074,11 @@
               exclude.taskId === task.id)
           )
             continue;
-          const people = effortCore
-            .assignees(task)
-            .map((item) => ({ ...item }));
-          if (task.a && !people.some((item) => item.name === task.a))
-            people.push({ name: task.a, share: 1, role: "", rate: 0 });
-          const assignment = people.find((item) => item.name === person);
+          const people = effortCore.assignees(task);
+          const assignment = people.find(
+            (item) =>
+              effortCore.personKey(item.name) === effortCore.personKey(person),
+          );
           if (!assignment) continue;
           const start = Math.max(from, task.s),
             finish = Math.min(to, projectTaskEnd(task, project));
@@ -4142,12 +4152,19 @@
         filtering = isFiltering();
       let filtered = leaves.filter(
         (x) =>
-          (!who || who == x.a) &&
+          (!who || taskHasPerson(x, who)) &&
           (!status || state(x) == status) &&
           (!priorityFilter || (x.priority ?? 0) === Number(priorityFilter)) &&
           (!lateOnly || overdue(x)) &&
           (!ganttMode || chartView.completed || state(x) !== 2) &&
-          (x.name + " " + x.a + " " + x.note)
+          (x.name +
+            " " +
+            effortCore
+              .assignees(x)
+              .map((item) => item.name + " " + item.role)
+              .join(" ") +
+            " " +
+            x.note)
             .toLowerCase()
             .includes(q.toLowerCase()),
       );
@@ -5095,7 +5112,14 @@
       if (kind === "remaining") return effortCore.remaining(task, T);
       if (kind === "variance") return effortCore.variance(task, T);
       if (kind === "load")
-        return effortCore.loadPercent(task, T, calendarCore, workDate, P.calendar);
+        return effortCore.loadPercent(
+          task,
+          T,
+          calendarCore,
+          workDateIn,
+          P.calendar,
+          (name, from, to) => availableHours(name, from, to),
+        );
       if (kind === "forecast") return effortCore.forecast(task, T);
       if (kind === "cost") return effortCore.cost(task, T);
       if (kind === "actualCost") return effortCore.actualCost(task, T);
@@ -5166,26 +5190,61 @@
       );
     }
     function assignTask(task, person) {
-      if (task.a === person) return;
-      for (const entry of task.logs || []) entry.assignee ??= task.a;
-      if (task.effort && Array.isArray(task.effort.assignees)) {
-        if (task.effort.assignees.length === 1)
-          task.effort.assignees[0].name = person;
-        else {
-          const current = task.effort.assignees.find(
-            (item) => item.name === task.a,
-          );
-          if (current) current.name = person;
-          else if (!task.effort.assignees.some((item) => item.name === person))
-            task.effort.assignees.push({
-              name: person,
-              share: 1,
-              role: "",
-              rate: 0,
-            });
-        }
+      const next = effortCore.canonicalName(person);
+      if (!next) return;
+      const previous = task.a;
+      const effort = effortCore.normalizeEffort(task) || {
+        mode: "fixed_duration",
+        estimate: null,
+        deadline: null,
+        assignees: [],
+      };
+      const previousRate = effortCore
+        .assignees(task)
+        .find(
+          (item) =>
+            effortCore.personKey(item.name) ===
+            effortCore.personKey(previous),
+        )?.rate || 0;
+      for (const entry of task.logs || []) {
+        entry.assignee ??= previous;
+        if (
+          !Number.isFinite(entry.rate) &&
+          effortCore.personKey(entry.assignee) ===
+            effortCore.personKey(previous)
+        )
+          entry.rate = previousRate;
       }
-      task.a = person;
+      const people = effortCore.assignees(task);
+      const target = people.find(
+        (item) =>
+          effortCore.personKey(item.name) === effortCore.personKey(next),
+      );
+      const current = people.find(
+        (item) =>
+          effortCore.personKey(item.name) ===
+          effortCore.personKey(previous),
+      );
+      if (target) {
+        target.name = next;
+      } else if (current) {
+        current.name = next;
+      } else {
+        people.push({ name: next, share: 1, role: "", rate: 0 });
+      }
+      if (previous && previousRate > 0) {
+        task.rateHistory = task.rateHistory || {};
+        task.rateHistory[effortCore.personKey(previous)] = previousRate;
+      }
+      task.a = next;
+      task.effort = {
+        ...effort,
+        assignees: effortCore.uniqueAssignees({
+          ...task,
+          a: next,
+          effort: { ...effort, assignees: people },
+        }),
+      };
     }
     const total = (tasks, number) =>
       tasks.reduce((sum, task) => sum + number(task), 0);
@@ -5674,7 +5733,28 @@
                 (entry) => entry.id !== item.id,
               );
             team.absences.push(item);
-            if (shiftTasksForAbsence(item)) recalcAllProjects();
+            const shifted = shiftTasksForAbsence(item);
+            if (shifted) recalcAllProjects();
+            else {
+              const affected = allProjects().reduce(
+                (count, project) =>
+                  count +
+                  (project.tasks || []).filter(
+                    (task) =>
+                      task.type === "task" &&
+                      taskHasPerson(task, item.person) &&
+                      hasWorkingOverlap(task, item, project.calendar),
+                  ).length,
+                0,
+              );
+              if (affected)
+                toast(
+                  "Отпуск затрагивает " +
+                    affected +
+                    " задач(и). Автоперенос выключен — проверьте предупреждения в карточках.",
+                  "info",
+                );
+            }
           }),
         current
           ? btn("", "Удалить", "removeAbsence('" + current.id + "')", "danger")
@@ -5736,12 +5816,15 @@
         return alert("Вехи и этапы не учитывают рабочее время. Выберите обычную задачу.");
       const tasks = leaves.filter((task) => task.type === "task");
       if (!tasks.length) return alert("Сначала добавьте задачу.");
-      const people = [
-        ...new Set([
-          ...allPeople(),
-          ...(target ? effortCore.assignees(target).map((item) => item.name) : []),
-        ]),
-      ].sort((a, b) => a.localeCompare(b, "ru"));
+      const people = (
+        target
+          ? effortCore.assignees(target).map((item) => item.name)
+          : allPeople()
+      )
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, "ru"));
+      if (!people.length)
+        return alert("Сначала назначьте исполнителя задачи.");
       modal(
         "Запись времени",
         select(
@@ -5770,10 +5853,16 @@
         (fields) =>
           change(() => {
             const task = find(fields.task);
-            const assignee = fields.assignee || task.a;
+            const assignee = effortCore.canonicalName(
+              fields.assignee || task.a,
+            );
+            if (!assignee || !taskHasPerson(task, assignee))
+              throw Error("Выберите исполнителя этой задачи.");
             const effort = effortCore.normalizeEffort(task);
             const person = effort?.assignees.find(
-              (item) => item.name === assignee,
+              (item) =>
+                effortCore.personKey(item.name) ===
+                effortCore.personKey(assignee),
             );
             (task.logs ||= []).push({
               id: uid(),
@@ -6209,9 +6298,18 @@
             text: syncText,
           };
           if (recovering) {
+            if (
+              !confirm(
+                "Создать новый проект поверх повреждённого облачного снимка? " +
+                  "Повреждённые проекты будут заменены после сохранения. " +
+                  "Сначала скачайте резервную копию, если она нужна.",
+              )
+            )
+              return;
             recoveryIncomplete = false;
             recoveryUnrecoverable = false;
             recoveryDetails = [];
+            cloudState = "ready";
             syncText = "Новый проект после восстановления · Сохранение…";
             updateChip();
           }
@@ -6866,34 +6964,30 @@
         !confirm(
           "Найдено " +
             overloaded.length +
-            " перегруженных задач. Сдвинуть их начало на следующий рабочий день?",
+            " перегруженных задач. Попробовать сдвинуть их начало по одной?",
         )
       )
         return;
-      const original = new Map(
-        [...new Set(overloaded)].map((task) => [
-          task,
-          { requested: task.requested, s: task.s },
-        ]),
-      );
-      let improved = false;
+      let moved = 0;
       const changed = change(() => {
-        [...new Set(overloaded)].forEach((task) => {
+        const queue = [...new Set(overloaded)];
+        for (const task of queue) {
+          const before = overloadedNow().length;
+          const state = { requested: task.requested, s: task.s };
           const next = P.calendar ? workDate(task.s, 1) : task.s + 1;
           if (P.calendar) task.requested = next;
           else task.s = next;
-        });
-        calc();
-        improved = overloadedNow().length < overloaded.length;
-        if (!improved)
-          for (const [task, state] of original) {
+          calc();
+          if (overloadedNow().length >= before) {
             task.requested = state.requested;
             task.s = state.s;
-          }
+            calc();
+          } else moved++;
+        }
       });
       if (!changed) return;
       const remaining = overloadedNow();
-      if (!improved)
+      if (!moved)
         return toast(
           "Выравнивание не применено: сдвиг задач не уменьшает перегрузку.",
           "err",
@@ -6901,12 +6995,12 @@
       toast(
         remaining.length
           ? "Сдвинуто " +
-            new Set(overloaded).size +
+            moved +
             " задач, но перегрузка сохраняется у " +
             remaining.length +
             ". Уменьшите объём или добавьте ресурс."
           : "Загрузка выровнена: сдвинуто " +
-            new Set(overloaded).size +
+            moved +
             " задач",
         remaining.length ? "err" : "info",
       );
@@ -7136,7 +7230,11 @@
         const source = file.files[0];
         if (!source) return;
         if (source.size > importLimits.fileBytes) {
-          alert("Файл больше 5 МБ");
+          alert(
+            "Файл больше " +
+              Math.round(importLimits.fileBytes / (1024 * 1024)) +
+              " МиБ",
+          );
           return;
         }
         const parsed = JSON.parse(await source.text());
@@ -7588,6 +7686,50 @@
     }
     function importProject(p) {
       validateProject(p);
+      if (recoveryUnrecoverable) {
+        if (
+          !confirm(
+            "Облачный workspace повреждён полностью. Создать новое рабочее пространство из этого проекта? " +
+              "Текущая команда будет сохранена, остальные облачные проекты будут заменены.",
+          )
+        )
+          return;
+        const previousRecovery = {
+          incomplete: recoveryIncomplete,
+          unrecoverable: recoveryUnrecoverable,
+          details: [...recoveryDetails],
+          text: syncText,
+        };
+        const next = normalizeWorkspace({
+          i: 0,
+          projects: [copy(p)],
+          team: copy(
+            db.team && Array.isArray(db.team.absences)
+              ? db.team
+              : { absences: [], capacity: [], calendar: null },
+          ),
+        });
+        recoveryIncomplete = false;
+        recoveryUnrecoverable = false;
+        recoveryDetails = [];
+        cloudState = "ready";
+        const changed = change(() => {
+          db = next;
+        });
+        if (!changed) {
+          recoveryIncomplete = previousRecovery.incomplete;
+          recoveryUnrecoverable = previousRecovery.unrecoverable;
+          recoveryDetails = previousRecovery.details;
+          syncText = previousRecovery.text;
+          cloudState =
+            recoveryIncomplete || recoveryUnrecoverable ? "recovery" : "ready";
+          updateChip();
+          return;
+        }
+        dirty = true;
+        sync();
+        return;
+      }
       if (db.projects.some((project) => project.id === p.id)) p.id = uid();
       clearFilter();
       change(() => (db.i = db.projects.push(p) - 1));
@@ -7633,6 +7775,7 @@
       conflict = false,
       syncText = "",
       syncState = "saved",
+      cloudState = "auth",
       recoveryIncomplete = false,
       recoveryUnrecoverable = false,
       recoveryDetails = [],
@@ -7669,7 +7812,13 @@
       } catch {}
     }
     const label = () =>
-      session ? syncText : localLoadWarning || "Хранение в браузере";
+      cloudState === "paused"
+        ? cloudCore.stateLabel("paused")
+        : cloudState === "network"
+          ? cloudCore.stateLabel("network")
+          : session
+            ? syncText
+            : localLoadWarning || "Хранение в браузере";
     function report(text, state) {
       syncText = text;
       if (state) syncState = state;
@@ -7778,9 +7927,17 @@
       });
       if (!r.ok) {
         let e = await r.json().catch(() => ({}));
-        throw Object.assign(Error(e.msg || e.message || "HTTP " + r.status), {
-          status: r.status,
-        });
+        const error = Object.assign(
+          Error(e.msg || e.message || "HTTP " + r.status),
+          {
+            status: r.status,
+            code: e.code || e.error || "",
+            details: e,
+          },
+        );
+        cloudState =
+          cloudCore.classifyError(error) === "paused" ? "paused" : cloudState;
+        throw error;
       }
       return r.status === 204 ? null : r.json();
     }
@@ -7797,6 +7954,7 @@
       const submit = $("form button.primary");
       submit.disabled = true;
       try {
+        cloudState = "auth";
         let auth = await api(
           "/auth/v1/" +
             (f.mode == "signup"
@@ -7818,6 +7976,7 @@
           undefined,
           auth.access_token,
         );
+        cloudState = "ready";
         const recovered = row?.workspace
           ? salvageWorkspace(row.workspace)
           : null;
@@ -7871,13 +8030,17 @@
         recoveryUnrecoverable = Boolean(
           row?.workspace && !useBackup && !recovered,
         );
+        cloudState =
+          recoveryIncomplete || recoveryUnrecoverable ? "recovery" : "ready";
         syncText = recoveryIncomplete
           ? useBackup
             ? "Supabase · Восстановлено из backup · Подтвердите"
             : "Supabase · Восстановлено частично · Подтвердите"
-          : row
-            ? "Supabase · Сохранено"
-            : "Supabase · Новый проект";
+          : recoveryUnrecoverable
+            ? "Supabase · Требуется восстановление"
+            : row
+              ? "Supabase · Сохранено"
+              : "Supabase · Новый проект";
         replaceDB(next);
         scheduleRefresh();
         readDrafts();
@@ -7885,6 +8048,16 @@
           recoverDraft(0);
         account();
       } catch (e) {
+        cloudState = cloudCore.classifyError(e);
+        if (cloudState === "paused") {
+          syncText = cloudCore.stateLabel("paused");
+          updateChip();
+          alert(
+            "Supabase приостановлен (INACTIVE). Облачное сохранение недоступно. " +
+              "Данные в браузере не изменены; включите проект в панели Supabase и войдите снова.",
+          );
+          return;
+        }
         alert("Вход не выполнен. " + e.message);
       } finally {
         submit.disabled = false;
@@ -8163,10 +8336,28 @@
         }
         return;
       }
+      if (cloudState === "paused" || cloudState === "network") {
+        validateForSave(db);
+        writeDraft();
+        dirty = true;
+        report(
+          cloudState === "paused"
+            ? "Supabase приостановлен · изменения локально"
+            : "Нет связи с Supabase · изменения локально",
+          "local",
+        );
+        return;
+      }
       if (recoveryIncomplete)
         throw Error(
           "Облачные данные восстановлены неполностью. Подтвердите восстановление перед сохранением.",
         );
+      if (recoveryUnrecoverable)
+        throw Error(
+          "В облаке не осталось корректного workspace. Импортируйте резервную копию или создайте локальный проект; автоматическая запись пустого workspace запрещена.",
+        );
+      if (cloudState !== "ready")
+        throw Error("Сохранение в Supabase сейчас недоступно: " + syncText);
       validateForSave(db);
       writeDraft();
       dirty = true;
@@ -8180,9 +8371,22 @@
     window.addEventListener("online", () => sync());
     async function sync() {
       if (!session || !dirty || saving || conflict) return;
-      if (recoveryIncomplete) {
+      if (
+        !cloudCore.canWrite({
+          session,
+          state: cloudState,
+          recoveryIncomplete,
+          recoveryUnrecoverable,
+          conflict,
+        })
+      ) {
         saving = false;
-        report("Восстановлено частично · Подтвердите сохранение", "local");
+        report(
+          recoveryIncomplete || recoveryUnrecoverable
+            ? "Восстановление не подтверждено · Сохранение заблокировано"
+            : cloudCore.stateLabel(cloudState) + " · Сохранение заблокировано",
+          "local",
+        );
         return;
       }
       clearTimeout(retry);
@@ -8217,6 +8421,7 @@
         }
         revision = version;
         pendingVersion = null;
+        cloudState = "ready";
         syncState = "saved";
         try {
           localStorage.setItem(
@@ -9091,6 +9296,7 @@
         );
       recoveryIncomplete = false;
       recoveryUnrecoverable = false;
+      cloudState = "ready";
       dirty = true;
       syncState = "saving";
       syncText = "Восстановление подтверждено · Сохранение…";
@@ -9567,10 +9773,28 @@
           item.share = Math.min(1, Math.max(0, Number(value) / 100 || 0));
         else if (key === "rate") item.rate = Math.max(0, Number(value) || 0);
         else {
-          const previousName = item.name;
-          item[key] = String(value || "").slice(0, 120);
-          if (key === "name" && index === 0 && x.a === previousName)
-            x.a = item.name;
+          if (key === "name") {
+            const previousName = item.name,
+              next = effortCore.canonicalName(value).slice(0, 120);
+            if (!next) return;
+            for (const entry of x.logs || [])
+              if (
+                !Number.isFinite(entry.rate) &&
+                effortCore.personKey(entry.assignee) ===
+                  effortCore.personKey(previousName)
+              )
+                entry.rate = item.rate || 0;
+            item.name = next;
+            if (
+              effortCore.personKey(x.a) === effortCore.personKey(previousName)
+            )
+              x.a = next;
+            effort.assignees = effortCore.uniqueAssignees({
+              ...x,
+              a: x.a,
+              effort: { ...effort, assignees: effort.assignees },
+            });
+          } else item[key] = String(value || "").slice(0, 120);
         }
         applyEffortDuration(x);
       });

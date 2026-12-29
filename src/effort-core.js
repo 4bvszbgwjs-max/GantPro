@@ -7,10 +7,20 @@
     return Number.isFinite(number) ? number : 0;
   }
 
+  function canonicalName(value) {
+    return String(value || "")
+      .trim()
+      .replace(/\s+/g, " ");
+  }
+
+  function personKey(name) {
+    return canonicalName(name).toLocaleLowerCase("ru");
+  }
+
   function normalizeAssignee(item) {
     if (!item) return null;
     const name =
-      typeof item === "string" ? item.trim() : String(item.name || "").trim();
+      typeof item === "string" ? canonicalName(item) : canonicalName(item.name);
     if (!name) return null;
     return {
       name,
@@ -18,6 +28,34 @@
       role: String(item.role || "").slice(0, 80),
       rate: Math.max(0, finite(item.rate)),
     };
+  }
+
+  function uniqueAssignees(task) {
+    const effort = normalizeEffort(task);
+    const people = new Map();
+    for (const item of effort?.assignees || []) {
+      const key = personKey(item.name);
+      if (!key) continue;
+      const existing = people.get(key);
+      if (existing) {
+        existing.share = Math.min(1, existing.share + item.share);
+        existing.rate = Math.max(existing.rate, item.rate);
+        if (!existing.role && item.role) existing.role = item.role;
+      } else {
+        people.set(key, { ...item });
+      }
+    }
+    const primary = canonicalName(task?.a);
+    if (primary) {
+      const key = personKey(primary);
+      if (!people.has(key))
+        people.set(key, { name: primary, share: 1, role: "", rate: 0 });
+      else {
+        const item = people.get(key);
+        item.name = primary;
+      }
+    }
+    return [...people.values()];
   }
 
   function normalizeEffort(task) {
@@ -48,10 +86,7 @@
   }
 
   function assignees(task) {
-    const effort = normalizeEffort(task);
-    if (effort && effort.assignees.length) return effort.assignees;
-    if (task && task.a) return [{ name: task.a, share: 1, role: "", rate: 0 }];
-    return [];
+    return uniqueAssignees(task);
   }
 
   function childrenOf(task, tasks) {
@@ -105,7 +140,7 @@
   function planned(task, tasks) {
     return leafSum(task, tasks, (item) => {
       const effort = normalizeEffort(item);
-      if (effort && effort.estimate != null && effort.mode === "fixed_effort")
+      if (effort && effort.estimate != null && effort.mode !== "fixed_duration")
         return effort.estimate;
       const duration = Math.max(0, finite(item.n));
       const daily = packageHours(item);
@@ -125,30 +160,58 @@
     return plan == null || spent == null ? null : spent - plan;
   }
 
-  function loadPercent(task, tasks, calendarCore, workDateIn, calendar) {
+  function loadPercent(
+    task,
+    tasks,
+    calendarCore,
+    workDateIn,
+    calendar,
+    availability,
+  ) {
     if (!task || task.type !== "task") return null;
-    const effort = normalizeEffort(task);
     const plannedHours = planned(task, tasks);
     if (plannedHours == null) return null;
     const duration = Math.max(1, finite(task.n));
+    const people = assignees(task);
+    if (!people.length) return plannedHours > 0 ? null : 0;
     let available = 0;
-    for (let index = 0; index < duration; index++) {
-      const date = workDateIn
-        ? workDateIn(task.s, index)
-        : task.s + index;
-      const day = calendarCore ? calendarCore.workingDay(calendar, date) : true;
-      if (day) available += Math.max(0, finite(task.h));
+    if (typeof availability === "function") {
+      const finish = workDateIn
+        ? workDateIn(calendar, task.s, duration - 1)
+        : task.s + duration - 1;
+      for (const person of people)
+        available += Math.max(
+          0,
+          finite(availability(person.name, task.s, finish)),
+        );
+    } else {
+      for (let index = 0; index < duration; index++) {
+        const date = workDateIn
+          ? workDateIn(calendar, task.s, index)
+          : task.s + index;
+        const day = calendarCore ? calendarCore.workingDay(calendar, date) : true;
+        if (day)
+          available += people.reduce(
+            (sum, person) => sum + Math.max(0, finite(task.h)) * person.share,
+            0,
+          );
+      }
     }
-    if (!available) {
-      const fallback = effort && effort.estimate != null ? effort.estimate : 0;
-      return fallback ? 100 : 0;
-    }
+    if (!available) return plannedHours > 0 ? null : 0;
     return Math.round((plannedHours / available) * 100);
   }
 
   function forecast(task, tasks) {
     if (!task || task.type === "mile") return null;
-    if (task.type === "group") return planned(task, tasks);
+    if (task.type === "group") {
+      const children = childrenOf(task, tasks);
+      const values = children
+        .map((child) => forecast(child, tasks))
+        .filter((value) => value != null);
+      return values.length
+        ? values.reduce((total, value) => total + value, 0)
+        : null;
+    }
     const effort = normalizeEffort(task);
     if (!effort || effort.estimate == null) return planned(task, tasks);
     const spent = actual(task) || 0;
@@ -226,7 +289,15 @@
     }
     return (Array.isArray(task.logs) ? task.logs : []).reduce((total, entry) => {
       const name = entry.assignee ?? task.a;
-      const rate = Number.isFinite(entry.rate) ? entry.rate : rateFor(task, name);
+      const historical =
+        task.rateHistory && typeof task.rateHistory === "object"
+          ? task.rateHistory[personKey(name)]
+          : null;
+      const rate = Number.isFinite(entry.rate)
+        ? entry.rate
+        : Number.isFinite(historical)
+          ? historical
+          : rateFor(task, name);
       return total + Math.max(0, finite(entry.hours)) * Math.max(0, rate);
     }, 0);
   }
@@ -234,6 +305,9 @@
   globalThis.effortCore = {
     MODES,
     normalizeEffort,
+    canonicalName,
+    personKey,
+    uniqueAssignees,
     assignees,
     estimate,
     actual,

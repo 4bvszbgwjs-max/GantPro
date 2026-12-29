@@ -88,6 +88,7 @@ assert.equal(
 );
 
 const shiftContext = vm.createContext({
+  effortCore: context.effortCore,
   taskHasPerson: (task, name) =>
     task.a === name ||
     (task.effort?.assignees || []).some((item) => item.name === name),
