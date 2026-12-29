@@ -48,12 +48,28 @@ globalThis.mergeTeamState = function mergeTeamState(
       remoteTeam && typeof remoteTeam === "object" ? remoteTeam : {},
     draft = draftTeam && typeof draftTeam === "object" ? draftTeam : {},
     absences = new Map(),
-    capacity = new Map();
-  for (const item of [
-    ...(Array.isArray(draft.absences) ? draft.absences : []),
-    ...(Array.isArray(remote.absences) ? remote.absences : []),
-  ]) {
-    if (item?.id) absences.set(item.id, copy(item));
+    capacity = new Map(),
+    remoteAbsences = new Map(
+      (Array.isArray(remote.absences) ? remote.absences : []).map((item) => [
+        item.id,
+        item,
+      ]),
+    ),
+    draftAbsences = new Map(
+      (Array.isArray(draft.absences) ? draft.absences : []).map((item) => [
+        item.id,
+        item,
+      ]),
+    );
+  for (const id of new Set([
+    ...remoteAbsences.keys(),
+    ...draftAbsences.keys(),
+  ])) {
+    const chosen =
+      choices["absence:" + id] === "draft"
+        ? draftAbsences.get(id)
+        : remoteAbsences.get(id) || draftAbsences.get(id);
+    if (chosen) absences.set(id, copy(chosen));
   }
   const remoteCapacity = new Map(
       (Array.isArray(remote.capacity) ? remote.capacity : []).map((item) => [

@@ -55,6 +55,7 @@ const salvageContext = vm.createContext({
   validateProject: (project) => {
     if (project.name === "bad") throw Error("bad project");
   },
+  validateTeam: () => {},
   validateWorkspace: () => {},
   checkWorkspaceSchedule: () => {},
 });

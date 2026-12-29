@@ -2610,7 +2610,9 @@
       return project;
     }
     const key = "gantpro.v1",
-      lastGoodKey = key + ".lastgood",
+      lastGoodKey = key + ".lastgood.local",
+      cloudBackupKey = (user) =>
+        key + ".lastgood.cloud." + String(user?.id || user?.email || "unknown"),
       configKey = "gant.supabase",
       uiKey = "gant.ui.v1",
       copy = structuredClone;
@@ -2742,11 +2744,14 @@
           if (working(date)) dates.add(date);
       return dates.size;
     }
-    function hasWorkingOverlap(task, item) {
+    function hasWorkingOverlap(task, item, calendar = P.calendar) {
       const from = Math.max(task.s, item.from),
-        to = Math.min(end(task), item.to);
+        to = Math.min(
+          task.s + Math.max(1, Number(task.n) || 1) - 1,
+          item.to,
+        );
       for (let date = from; date <= to; date++)
-        if (working(date)) return true;
+        if (calendarCore.workingDay(calendar, date)) return true;
       return false;
     }
     function nextAvailableDay(person, date) {
@@ -2756,13 +2761,16 @@
     function shiftTasksForAbsence(item) {
       const start = nextAvailableDay(item.person, item.to + 1);
       let shifted = 0;
-      for (const task of leaves)
-        if (
-          task.a === item.person && hasWorkingOverlap(task, item)
-        ) {
-          task.requested = start;
-          shifted++;
-      }
+      for (const project of allProjects())
+        for (const task of project.tasks || [])
+          if (
+            task.type === "task" &&
+            task.a === item.person &&
+            hasWorkingOverlap(task, item, project.calendar || P.calendar)
+          ) {
+            task.requested = start;
+            shifted++;
+          }
       return shifted;
     }
     function absenceWarnings(task) {
@@ -2811,6 +2819,10 @@
       return [...names].sort((a, b) => a.localeCompare(b, "ru"));
     }
     function teamDefaultCalendar() {
+      const dayOverload = days.reduce(
+        (sum, item) => sum + Math.max(0, item.planned - item.available),
+        0,
+      );
       return {
         days: [1, 2, 3, 4, 5],
         exceptions: [],
@@ -2962,6 +2974,10 @@
       const dayOverloaded = days.some(
         (item) => item.planned > item.available + 0.01,
       );
+      const dayOverload = days.reduce(
+        (sum, item) => sum + Math.max(0, item.planned - item.available),
+        0,
+      );
       return {
         person,
         start,
@@ -2970,6 +2986,7 @@
         planned,
         available,
         days,
+        dayOverload,
         overloaded: dayOverloaded || planned > available + 0.01,
         free: Math.max(0, available - planned),
       };
@@ -3365,14 +3382,16 @@
       } catch (e) {
         db = old;
         calc();
+        if (ui.drawer) renderPanel();
         alert(e.message);
-        return;
+        return false;
       }
       undo.push(old);
       if (undo.length > 60) undo.shift();
       redo = [];
       dlg.close();
       render();
+      return true;
     }
     function back(a, b) {
       if (!a.length) return;
@@ -4580,7 +4599,7 @@
           ' ч</span></div>' +
           (load.overloaded
             ? '<p class="load-warning">Перегрузка: план превышает доступность на ' +
-              number(load.planned - load.available) +
+              number(load.dayOverload) +
               " ч.</p>"
             : "") +
           "<h3>По дням</h3>" +
@@ -6273,7 +6292,7 @@
       history: 12,
       baselines: 100,
       logs: 1000,
-      fileBytes: 5 * 1024 * 1024,
+      fileBytes: 25 * 1024 * 1024,
     });
     function validateProject(p, archive = false) {
       let t = p?.tasks,
@@ -6493,6 +6512,7 @@
         if (!draftAbsences.has(id))
           changes.push({
             kind: "absence",
+            id,
             status: "removed",
             name: item.person,
             remote: item,
@@ -6503,6 +6523,7 @@
         )
           changes.push({
             kind: "absence",
+            id,
             status: "changed",
             name: item.person,
             remote: item,
@@ -6513,6 +6534,7 @@
         if (!remoteAbsences.has(id))
           changes.push({
             kind: "absence",
+            id,
             status: "added",
             name: item.person,
             remote: null,
@@ -6836,8 +6858,11 @@
           undefined,
           auth.access_token,
         );
+        const recovered = row?.workspace
+          ? salvageWorkspace(row.workspace)
+          : null;
         let next = normalizeWorkspace(
-          row?.workspace || {
+          recovered || {
             i: 0,
             projects: [{ name: "Новый проект", tasks: [] }],
           },
@@ -6846,6 +6871,7 @@
         if (!submit.isConnected || !dlg.open) return;
         localDB = db;
         session = auth;
+        writer = crypto.randomUUID();
         revision = row?.version;
         pendingVersion = null;
         conflict = dirty = false;
@@ -6898,7 +6924,7 @@
         /fetch|network|load failed|timeout|сет/i.test(error.message || "")
       );
     }
-    const writer = crypto.randomUUID();
+    let writer = crypto.randomUUID();
     let pendingVersion = null;
     let recoverable = [],
       draftStored = false,
@@ -6995,7 +7021,6 @@
         const teamDiffHtml = teamChanges.length
           ? "<div class=wide><b>Команда:</b><ul>" +
             teamChanges
-              .slice(0, 12)
               .map((item) => {
                 if (item.kind === "capacity")
                   return (
@@ -7013,14 +7038,13 @@
                   return (
                     "<li>" +
                     esc(item.name) +
-                    ": " +
-                    esc(item.remote?.type || item.draft?.type || "отсутствие") +
-                    (item.status === "added"
-                      ? " добавлено"
-                      : item.status === "removed"
-                        ? " удалено"
-                        : " изменено") +
-                    "</li>"
+                    ': <select name="absence:' +
+                    esc(item.id) +
+                    '"><option value="remote">Сервер: ' +
+                    esc(item.remote?.type || "удалено") +
+                    '</option><option value="draft" selected>Черновик: ' +
+                    esc(item.draft?.type || "удалено") +
+                    "</option></select></li>"
                   );
                 return (
                   '<li>Календарь команды: <select name="calendar">' +
@@ -7084,7 +7108,9 @@
         if (localStorageReadOnly) throw Error(localLoadWarning);
         const raw = JSON.stringify(validateForSave(db));
         localStorage.setItem(key, raw);
-        localStorage.setItem(lastGoodKey, raw);
+        try {
+          localStorage.setItem(lastGoodKey, raw);
+        } catch {}
         return;
       }
       validateForSave(db);
@@ -7134,7 +7160,10 @@
         pendingVersion = null;
         syncState = "saved";
         try {
-          localStorage.setItem(lastGoodKey, JSON.stringify(db));
+          localStorage.setItem(
+            cloudBackupKey(session?.user),
+            JSON.stringify(db),
+          );
         } catch {}
         retrySeconds = 2;
         if (dirty) writeDraft();
@@ -7224,6 +7253,10 @@
         undefined,
         session.access_token,
       ).catch(() => {});
+      const previousUser = session?.user;
+      try {
+        localStorage.removeItem(cloudBackupKey(previousUser));
+      } catch {}
       session = null;
       pendingVersion = null;
       vault = null;
@@ -7556,6 +7589,12 @@
       else if (key === "c")
         x.c = Math.min(colors.length - 1, Math.max(0, +value || 0));
       else if (key === "type") {
+        if (
+          x.type === "group" &&
+          value !== "group" &&
+          T.some((task) => task.parent === x.id)
+        )
+          throw Error("Сначала перенесите подзадачи из этого этапа");
         if (value === "mile") x.n = 0;
         else if (x.type === "mile") x.n = 1;
         x.type = value === "mile" ? "mile" : "task";
@@ -7595,9 +7634,12 @@
       if (task.type !== "task") task.deadline = null;
       if (task.status === 2) task.p = 100;
       if (P.calendar && task.type !== "group") task.requested = task.s;
-      change(() => {
-        T.push(task);
-      });
+      if (
+        change(() => {
+          T.push(task);
+        }) === false
+      )
+        return;
       ui.drawer = { id: task.id, section: "main" };
       renderPanel();
     }
@@ -7632,7 +7674,7 @@
             available = availableHours(name, from, to),
             absences = allAbsences().filter(
               (item) =>
-                item.person === name && item.from <= to && item.to >= from,
+                item.person === name && hasWorkingOverlap(task, item),
             );
           return {
             name,
@@ -8463,30 +8505,87 @@
       });
       if (!result.projects.length) return null;
       const projects = result.projects;
-      const i = Number.isInteger(saved.i)
-        ? Math.min(projects.length - 1, Math.max(0, saved.i))
-        : 0;
-      let team;
+      const selectedId = Number.isInteger(saved.i)
+          ? saved.projects[saved.i]?.id
+          : null,
+        selectedIndex = projects.findIndex(
+          (project) => project.id === selectedId,
+        ),
+        i =
+          selectedIndex >= 0
+            ? selectedIndex
+            : Number.isInteger(saved.i)
+              ? Math.min(projects.length - 1, Math.max(0, saved.i))
+              : 0;
+      let team = null;
+      const teamDropped = [];
       if (
         saved.team &&
         typeof saved.team === "object" &&
         !Array.isArray(saved.team)
       ) {
-        try {
-          const candidate = {
-            i: 0,
-            projects: [projects[0]],
-            team: copy(saved.team),
-          };
-          validateWorkspace(candidate);
-          team = candidate.team;
-        } catch {}
+        const source = copy(saved.team);
+        const safeTeam = { absences: [], capacity: [], calendar: null };
+        for (const item of Array.isArray(source.absences)
+          ? source.absences
+          : []) {
+          try {
+            validateTeam({
+              absences: [item],
+              capacity: [],
+              calendar: null,
+            });
+            safeTeam.absences.push(item);
+          } catch (error) {
+            teamDropped.push({
+              kind: "absence",
+              name: item?.person || "Без сотрудника",
+              error: error.message,
+            });
+          }
+        }
+        for (const item of Array.isArray(source.capacity)
+          ? source.capacity
+          : []) {
+          try {
+            validateTeam({
+              absences: [],
+              capacity: [item],
+              calendar: null,
+            });
+            safeTeam.capacity.push(item);
+          } catch (error) {
+            teamDropped.push({
+              kind: "capacity",
+              name: item?.name || "Без сотрудника",
+              error: error.message,
+            });
+          }
+        }
+        if (source.calendar != null) {
+          try {
+            validateTeam({
+              absences: [],
+              capacity: [],
+              calendar: source.calendar,
+            });
+            safeTeam.calendar = source.calendar;
+          } catch (error) {
+            teamDropped.push({
+              kind: "calendar",
+              name: "Календарь команды",
+              error: error.message,
+            });
+          }
+        }
+        team = safeTeam;
       }
       return {
         i,
         projects,
         ...(team ? { team } : {}),
         dropped: result.dropped,
+        teamDropped,
       };
     }
     function loadLastGood() {
