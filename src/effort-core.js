@@ -244,7 +244,7 @@
     const people = assignees(task);
     if (!people.length) return 0;
     const effort = normalizeEffort(task);
-    if (effort && effort.estimate != null && effort.mode === "fixed_effort") {
+    if (effort && effort.estimate != null && effort.mode !== "fixed_duration") {
       const totalShare = people.reduce(
         (total, person) => total + person.share,
         0,

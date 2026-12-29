@@ -223,6 +223,12 @@ assert.equal(
   "fixed_finish должен использовать заявленную трудоёмкость",
 );
 
+assert.equal(
+  effortCore.cost(fixedFinish, [fixedFinish]),
+  10000,
+  "fixed_finish должен считать стоимость от заявленной трудоёмкости",
+);
+
 const duplicateAssignees = {
   ...fixedFinish,
   id: "duplicate-assignees",

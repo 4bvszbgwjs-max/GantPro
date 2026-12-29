@@ -34,6 +34,7 @@ const context = vm.createContext({
   recoveryIncomplete: false,
   recoveryUnrecoverable: false,
   recoveryDetails: [],
+  cloudState: "ready",
   syncText: "",
   dirty: false,
   updateChip: () => {},

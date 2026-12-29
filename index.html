@@ -3107,9 +3107,8 @@
         0,
       );
     }
-    function availableHours(person, from, to) {
-      const capacity = teamCapacity(person),
-        calendar = teamCalendar();
+    function availableHours(person, from, to, calendar = teamCalendar()) {
+      const capacity = teamCapacity(person);
       const absences = allAbsences().filter(
         (item) =>
           item.person === person && item.from <= to && item.to >= from,
@@ -3798,6 +3797,12 @@
     }
     function saveChipClick() {
       if (session) {
+        if (
+          cloudState === "paused" ||
+          cloudState === "network" ||
+          cloudState === "auth"
+        )
+          return account();
         if (syncState === "error" || syncState === "local") return sync();
         if (conflict) return compareVersions();
         return account();
@@ -3809,7 +3814,16 @@
       let cls = "",
         text = label();
       if (session) {
-        if (conflict) {
+        if (cloudState === "paused") {
+          cls = "err";
+          text = "Supabase приостановлен · локальный режим";
+        } else if (cloudState === "network") {
+          cls = "warn";
+          text = "Нет связи с Supabase · сохранено локально";
+        } else if (cloudState === "auth") {
+          cls = "err";
+          text = "Сессия истекла · Войти снова";
+        } else if (conflict) {
           cls = "err";
           text = "Конфликт версий · Сравнить";
         } else if (syncState === "error") {
@@ -5118,7 +5132,7 @@
           calendarCore,
           workDateIn,
           P.calendar,
-          (name, from, to) => availableHours(name, from, to),
+          (name, from, to) => availableHours(name, from, to, P.calendar),
         );
       if (kind === "forecast") return effortCore.forecast(task, T);
       if (kind === "cost") return effortCore.cost(task, T);
@@ -5165,17 +5179,20 @@
       task.effort = effort;
     }
     function peopleIn(tasks) {
-      return [
-        ...new Set(
-          tasks.flatMap((task) => [
-            task.a,
-            ...effortCore
-              .assignees(task)
-              .map((item) => item.name),
-            ...(task.logs || []).map((entry) => entry.assignee ?? task.a),
-          ]),
-        ),
-      ].sort();
+      const people = new Map();
+      for (const task of tasks) {
+        const names = [
+          task.a,
+          ...effortCore.assignees(task).map((item) => item.name),
+          ...(task.logs || []).map((entry) => entry.assignee ?? task.a),
+        ];
+        for (const value of names) {
+          const name = effortCore.canonicalName(value);
+          const key = effortCore.personKey(name);
+          if (key && !people.has(key)) people.set(key, name);
+        }
+      }
+      return [...people.values()].sort((a, b) => a.localeCompare(b, "ru"));
     }
     function actualHours(tasks, person) {
       return tasks.reduce(
@@ -5816,11 +5833,14 @@
         return alert("Вехи и этапы не учитывают рабочее время. Выберите обычную задачу.");
       const tasks = leaves.filter((task) => task.type === "task");
       if (!tasks.length) return alert("Сначала добавьте задачу.");
-      const people = (
-        target
-          ? effortCore.assignees(target).map((item) => item.name)
-          : allPeople()
-      )
+      const people = [
+        ...new Set([
+          ...allPeople(),
+          ...tasks.flatMap((task) =>
+            effortCore.assignees(task).map((item) => item.name),
+          ),
+        ]),
+      ]
         .filter(Boolean)
         .sort((a, b) => a.localeCompare(b, "ru"));
       if (!people.length)
@@ -6296,6 +6316,7 @@
             unrecoverable: recoveryUnrecoverable,
             details: [...recoveryDetails],
             text: syncText,
+            state: cloudState,
           };
           if (recovering) {
             if (
@@ -6313,20 +6334,24 @@
             syncText = "Новый проект после восстановления · Сохранение…";
             updateChip();
           }
-          const changed = change(
-             () =>
-               (db.i =
-                 db.projects.push({
-                   id: uid(),
-                   name: title,
-                   tasks: [],
-                 }) - 1),
-          );
+          const placeholder =
+            db.projects.length === 1 &&
+            !db.projects[0].id &&
+            !(db.projects[0].tasks || []).length &&
+            db.projects[0].name === "Новый проект";
+          const created = { id: uid(), name: title, tasks: [] };
+          const changed = change(() => {
+            if (placeholder) {
+              db.projects[0] = created;
+              db.i = 0;
+            } else db.i = db.projects.push(created) - 1;
+          });
           if (!changed) {
             recoveryIncomplete = previousRecovery.incomplete;
             recoveryUnrecoverable = previousRecovery.unrecoverable;
             recoveryDetails = previousRecovery.details;
             syncText = previousRecovery.text;
+            cloudState = previousRecovery.state;
             updateChip();
             return;
           }
@@ -6968,30 +6993,47 @@
         )
       )
         return;
-      let moved = 0;
-      const changed = change(() => {
-        const queue = [...new Set(overloaded)];
-        for (const task of queue) {
-          const before = overloadedNow().length;
-          const state = { requested: task.requested, s: task.s };
-          const next = P.calendar ? workDate(task.s, 1) : task.s + 1;
-          if (P.calendar) task.requested = next;
-          else task.s = next;
+      const originalDB = db,
+        originalIndex = db.i,
+        trial = copy(db),
+        queue = [...new Set(overloaded.map((task) => task.id))],
+        moves = [];
+      db = trial;
+      calc();
+      for (const id of queue) {
+        const task = find(id);
+        if (!task) continue;
+        const before = overloadedNow().length;
+        const state = { requested: task.requested, s: task.s };
+        const next = P.calendar ? workDate(task.s, 1) : task.s + 1;
+        if (P.calendar) task.requested = next;
+        else task.s = next;
+        calc();
+        if (overloadedNow().length >= before) {
+          task.requested = state.requested;
+          task.s = state.s;
           calc();
-          if (overloadedNow().length >= before) {
-            task.requested = state.requested;
-            task.s = state.s;
-            calc();
-          } else moved++;
-        }
-      });
-      if (!changed) return;
-      const remaining = overloadedNow();
-      if (!moved)
+        } else moves.push({ id, requested: task.requested, s: task.s });
+      }
+      db = originalDB;
+      db.i = originalIndex;
+      calc();
+      if (!moves.length)
         return toast(
           "Выравнивание не применено: сдвиг задач не уменьшает перегрузку.",
           "err",
         );
+      const changed = change(() => {
+        for (const move of moves) {
+          const task = find(move.id);
+          if (!task) continue;
+          if (P.calendar) task.requested = move.requested;
+          else task.s = move.s;
+        }
+      });
+      if (!changed) return;
+      const moved = moves.length;
+      const remaining = overloadedNow();
       toast(
         remaining.length
           ? "Сдвинуто " +
@@ -7189,6 +7231,7 @@
         unrecoverable: recoveryUnrecoverable,
         details: [...recoveryDetails],
         text: syncText,
+        state: cloudState,
       };
       if (recovering) {
         recoveryIncomplete = false;
@@ -7209,6 +7252,7 @@
         recoveryUnrecoverable = previousRecovery.unrecoverable;
         recoveryDetails = previousRecovery.details;
         syncText = previousRecovery.text;
+        cloudState = previousRecovery.state;
         updateChip();
         return;
       }
@@ -8446,12 +8490,15 @@
         }
       } catch (e) {
         if (e.status === 409) conflict = true;
+        if (e.status === 401) cloudState = "auth";
         dirty = true;
         clearTimeout(timer);
         saving = false;
         report(
           conflict
             ? "Конфликт версий · Откройте облако"
+            : cloudState === "auth"
+              ? "Сессия истекла · Войдите снова"
             : networkError(e)
               ? "Сохранено локально · Повторить"
               : "Ошибка сохранения · Откройте облако",
@@ -9777,13 +9824,19 @@
             const previousName = item.name,
               next = effortCore.canonicalName(value).slice(0, 120);
             if (!next) return;
+            const previousRate = item.rate || 0;
+            if (previousRate > 0) {
+              x.rateHistory ||= {};
+              x.rateHistory[effortCore.personKey(previousName)] =
+                previousRate;
+            }
             for (const entry of x.logs || [])
               if (
                 !Number.isFinite(entry.rate) &&
                 effortCore.personKey(entry.assignee) ===
                   effortCore.personKey(previousName)
               )
-                entry.rate = item.rate || 0;
+                entry.rate = previousRate;
             item.name = next;
             if (
               effortCore.personKey(x.a) === effortCore.personKey(previousName)
