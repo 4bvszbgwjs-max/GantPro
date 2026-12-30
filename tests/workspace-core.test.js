@@ -137,7 +137,10 @@ context.teamState = () => context.db.team;
 context.copy = structuredClone;
 context.confirm = () => true;
 context.clearFilter = () => {};
-context.change = (fn) => fn();
+context.change = (fn) => {
+  fn();
+  return true;
+};
 vm.runInContext(
   block("function teamDiff(", "function validateTeam(") +
     "\n;globalThis.teamDiff = teamDiff;",
@@ -292,6 +295,17 @@ context.importWorkspace(imported);
 assert.equal(context.db.projects[0].name, "Импорт");
 assert.equal(context.db.team.capacity[0].name, "Борис");
 assert.equal(context.workspacePayload().projects[0].name, "Импорт");
+
+context.cloudState = "recovery";
+context.recoveryUnrecoverable = true;
+context.recoveryIncomplete = false;
+context.confirm = () => true;
+context.importWorkspace(imported);
+assert.equal(
+  context.cloudState,
+  "ready",
+  "recovery import must unlock cloud state",
+);
 
 const historyContext = vm.createContext({
   copy: structuredClone,
