@@ -48,8 +48,16 @@
     const primary = canonicalName(task?.a);
     if (primary) {
       const key = personKey(primary);
-      if (!people.has(key))
-        people.set(key, { name: primary, share: 1, role: "", rate: 0 });
+      if (!people.has(key)) {
+        const usedShare = [...people.values()].reduce(
+          (total, item) => total + item.share,
+          0,
+        );
+        const share = effort?.assignees.length
+          ? Math.max(0, 1 - Math.min(1, usedShare))
+          : 1;
+        people.set(key, { name: primary, share, role: "", rate: 0 });
+      }
       else {
         const item = people.get(key);
         item.name = primary;

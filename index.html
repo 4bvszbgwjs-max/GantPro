@@ -3122,8 +3122,11 @@
       }
       return available;
     }
-    function dayAvailability(person, date) {
-      const calendar = teamCalendar();
+    function dayAvailability(
+      person,
+      date,
+      calendar = teamCalendar(),
+    ) {
       if (!calendarCore.workingDay(calendar, date)) return 0;
       if (
         allAbsences().some(
@@ -6984,7 +6987,11 @@
               for (let date = task.s; date <= end(task); date++)
                 if (
                   dayLoad(person.name, date) >
-                  dayAvailability(person.name, date) + 0.01
+                  dayAvailability(
+                    person.name,
+                    date,
+                    P ? P.calendar : null,
+                  ) + 0.01
                 )
                   return true;
               return false;
@@ -7009,26 +7016,29 @@
         trial = copy(db),
         queue = [...new Set(overloaded.map((task) => task.id))],
         moves = [];
-      db = trial;
-      calc();
-      for (const id of queue) {
-        const task = find(id);
-        if (!task) continue;
-        const before = overloadedNow().length;
-        const state = { requested: task.requested, s: task.s };
-        const next = P.calendar ? workDate(task.s, 1) : task.s + 1;
-        if (P.calendar) task.requested = next;
-        else task.s = next;
+      try {
+        db = trial;
         calc();
-        if (overloadedNow().length >= before) {
-          task.requested = state.requested;
-          task.s = state.s;
+        for (const id of queue) {
+          const task = find(id);
+          if (!task) continue;
+          const before = overloadedNow().length;
+          const state = { requested: task.requested, s: task.s };
+          const next = P.calendar ? workDate(task.s, 1) : task.s + 1;
+          if (P.calendar) task.requested = next;
+          else task.s = next;
           calc();
-        } else moves.push({ id, requested: task.requested, s: task.s });
+          if (overloadedNow().length >= before) {
+            task.requested = state.requested;
+            task.s = state.s;
+            calc();
+          } else moves.push({ id, requested: task.requested, s: task.s });
+        }
+      } finally {
+        db = originalDB;
+        db.i = originalIndex;
+        calc();
       }
-      db = originalDB;
-      db.i = originalIndex;
-      calc();
       if (!moves.length)
         return toast(
           "Выравнивание не применено: сдвиг задач не уменьшает перегрузку.",
@@ -10068,7 +10078,7 @@
         '<button type="button" class="btn" onclick="addEffortAssignee()">+ Добавить исполнителя</button>' +
         '<div class="metrics mini effort-metrics">' +
         metric("Расчётная длительность", duration, " дн.") +
-        metric("Доступность команды", daily, " ч/день") +
+        metric("Часов задачи в день", daily, " ч/день") +
         metric("Запланировано", plan, " ч") +
         metric("Фактически затрачено", fact, " ч") +
         metric("Остаток", left, " ч") +
@@ -10076,13 +10086,7 @@
         metric("Прогноз", forecast, " ч") +
         metric(
           "Загрузка",
-          effortCore.loadPercent(
-            x,
-            scope,
-            calendarCore,
-            workDate,
-            P.calendar,
-          ),
+          taskLoad(x, scope),
           "%",
         ) +
         metric("Использовано трудозатрат", used == null ? null : used, "%") +

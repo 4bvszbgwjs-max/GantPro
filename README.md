@@ -3,6 +3,7 @@
 Current source modules: `calendar-core.js`, `cloud-core.js`, `effort-core.js`,
 `planning-core.js`, `storage-core.js`, `ui-core.js`, `workspace-core.js`.
 Cloud safety tests: `tests/cloud-core.test.js`.
+If an older module list below mentions only six modules, this list is authoritative.
 
 Русскоязычный планировщик проектов. Скачайте **весь комплект**: `index.html`, папку `src/` с шестью модулями (`calendar-core.js`, `effort-core.js`, `planning-core.js`, `storage-core.js`, `ui-core.js`, `workspace-core.js`) и откройте `index.html` в современном браузере из корня этого комплекта. Отдельный `index.html` без папки `src/` не запустится.
 

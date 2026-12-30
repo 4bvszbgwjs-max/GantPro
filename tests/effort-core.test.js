@@ -252,6 +252,27 @@ assert.equal(
 );
 
 const forecastGroup = { ...group, id: "forecast-group" };
+const coOnly = {
+  ...fixedFinish,
+  id: "co-only",
+  effort: {
+    ...fixedFinish.effort,
+    assignees: [{ name: "Пётр", share: 0.5, role: "", rate: 1000 }],
+  },
+};
+assert.equal(
+  effortCore
+    .assignees(coOnly)
+    .reduce((total, item) => total + item.share, 0),
+  1,
+  "неявный основной исполнитель не должен увеличивать сумму долей",
+);
+assert.equal(
+  effortCore.assignees(coOnly).find((item) => item.name === "Иван").share,
+  0.5,
+  "основной исполнитель получает оставшуюся долю",
+);
+
 assert.equal(
   effortCore.forecast(forecastGroup, [
     forecastGroup,
