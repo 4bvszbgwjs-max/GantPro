@@ -94,6 +94,7 @@ const shiftContext = vm.createContext({
     (task.effort?.assignees || []).some((item) => item.name === name),
   hasWorkingOverlap: () => true,
   nextFittingStart: () => 999,
+  nextFittingStartForPeople: () => 999,
 });
 vm.runInContext(
   block("function shiftTasksForAbsence(", "function recalcAllProjects(") +

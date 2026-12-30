@@ -2825,6 +2825,38 @@
       }
       throw Error("Не удалось найти свободный рабочий период в ближайшие 10 лет");
     }
+    function nextFittingStartForPeople(calendar, people, from, duration) {
+      const names = [
+        ...new Set(
+          (people || [])
+            .map((person) => effortCore.canonicalName(person))
+            .filter(Boolean),
+        ),
+      ];
+      if (!names.length) return from;
+      const needed = Math.max(1, Number(duration) || 1);
+      let candidate = from;
+      for (let attempts = 0; attempts < 3650; attempts++) {
+        let date = candidate,
+          left = needed,
+          blocked = null;
+        while (left) {
+          if (!calendarCore.workingDay(calendar, date)) {
+            date++;
+            continue;
+          }
+          if (names.some((person) => absenceOn(person, date))) {
+            blocked = date;
+            break;
+          }
+          left--;
+          date++;
+        }
+        if (!left) return candidate;
+        candidate = blocked + 1;
+      }
+      throw Error("Не удалось найти свободный рабочий период в ближайшие 10 лет");
+    }
     function shiftTasksForAbsence(item) {
       let shifted = 0;
       for (const project of allProjects())
@@ -2844,12 +2876,22 @@
                         effortCore.packageHours(task),
                       )
                     : task.n;
-              task.requested = nextFittingStart(
-                project.calendar,
-                item.person,
-                item.to + 1,
-                duration,
-              );
+              const people = effortCore
+                .assignees(task)
+                .map((person) => person.name);
+              task.requested = people.length
+                ? nextFittingStartForPeople(
+                    project.calendar,
+                    people,
+                    item.to + 1,
+                    duration,
+                  )
+                : nextFittingStart(
+                    project.calendar,
+                    item.person,
+                    item.to + 1,
+                    duration,
+                  );
               shifted++;
             }
       return shifted;
@@ -3053,6 +3095,16 @@
         0,
       );
       if (!totalShare) return 0;
+      if (effort.mode === "fixed_finish" && effort.deadline != null) {
+        const days = workingDaysBetweenIn(
+          project.calendar,
+          task.s,
+          effort.deadline,
+        );
+        return days
+          ? (effort.estimate * (share / totalShare)) / days
+          : 0;
+      }
       let remaining = effort.estimate * (share / totalShare);
       for (let day = task.s; day <= date; day++) {
         if (!calendarCore.workingDay(project.calendar, day)) continue;
@@ -3324,6 +3376,13 @@
             task.constraintEnd,
             -Math.max(0, Math.max(1, task.n) - 1),
           );
+        if (task.s < dependencyStart) {
+          task.s = dependencyStart;
+          task.scheduleWarning =
+            "Фиксированная дата окончания конфликтует с зависимостью: задача начинается не раньше " +
+            iso(dependencyStart) +
+            ".";
+        }
         if (task.type === "task") applyEffortDuration(task, true);
         if (task.pinStart && task.s < dependencyStart)
           task.scheduleWarning =
@@ -3806,8 +3865,8 @@
           cloudState === "auth"
         )
           return account();
-        if (syncState === "error" || syncState === "local") return sync();
         if (conflict) return compareVersions();
+        if (syncState === "error" || syncState === "local") return sync();
         return account();
       }
       else if (localStorageReadOnly || localLoadWarning) exportsMenu();
@@ -5138,19 +5197,22 @@
       if (kind === "actual") return effortCore.actualSum(task, T);
       if (kind === "remaining") return effortCore.remaining(task, T);
       if (kind === "variance") return effortCore.variance(task, T);
-      if (kind === "load")
-        return effortCore.loadPercent(
-          task,
-          T,
-          calendarCore,
-          workDateIn,
-          P.calendar,
-          (name, from, to) => availableHours(name, from, to, P.calendar),
-        );
+      if (kind === "load") return taskLoad(task, T);
       if (kind === "forecast") return effortCore.forecast(task, T);
       if (kind === "cost") return effortCore.cost(task, T);
       if (kind === "actualCost") return effortCore.actualCost(task, T);
       return null;
+    }
+    function taskLoad(task, tasks = T) {
+      const calendar = P ? P.calendar : null;
+      return effortCore.loadPercent(
+        task,
+        tasks,
+        calendarCore,
+        workDateIn,
+        calendar,
+        (name, from, to) => availableHours(name, from, to, calendar),
+      );
     }
     function taskPlanned(task, tasks = T) {
       return (
@@ -5222,8 +5284,17 @@
     }
     function assignTask(task, person) {
       const next = effortCore.canonicalName(person);
-      if (!next) return;
       const previous = task.a;
+      if (!next) {
+        if (task.effort && Array.isArray(task.effort.assignees))
+          task.effort.assignees = task.effort.assignees.filter(
+            (item) =>
+              effortCore.personKey(item.name) !==
+              effortCore.personKey(previous),
+          );
+        task.a = "";
+        return;
+      }
       const effort = effortCore.normalizeEffort(task) || {
         mode: "fixed_duration",
         estimate: null,
@@ -5847,14 +5918,7 @@
         return alert("Вехи и этапы не учитывают рабочее время. Выберите обычную задачу.");
       const tasks = leaves.filter((task) => task.type === "task");
       if (!tasks.length) return alert("Сначала добавьте задачу.");
-      const people = [
-        ...new Set([
-          ...allPeople(),
-          ...tasks.flatMap((task) =>
-            effortCore.assignees(task).map((item) => item.name),
-          ),
-        ]),
-      ]
+      const people = peopleIn(tasks)
         .filter(Boolean)
         .sort((a, b) => a.localeCompare(b, "ru"));
       if (!people.length)
@@ -6681,8 +6745,11 @@
             : task[key];
       input.setAttribute("aria-label", cell.dataset.label);
       cell.replaceChildren(input);
+      let saved = false;
       const save = () => {
-        if (!input.isConnected) return;
+        if (saved || !input.isConnected) return;
+        saved = true;
+        input.onblur = null;
         if (!input.value.trim() && key !== "a" && key !== "effort") {
           if (key === "name") toast("Название не может быть пустым", "err");
           return render();
@@ -6702,7 +6769,7 @@
               Math.max(0, Math.round(Number(input.value))),
             );
           else if (key === "effort") {
-            setEffortEstimate(task, input.value, true);
+            setEffortEstimate(task, input.value);
             applyEffortDuration(task);
           }
           else if (key === "a") assignTask(task, input.value.trim());
@@ -6712,6 +6779,7 @@
       input.onkeydown = (event) => {
         if (event.key === "Enter") {
           event.preventDefault();
+          event.stopPropagation();
           save();
         }
         if (event.key === "Escape") {
@@ -6724,15 +6792,10 @@
       input.focus();
     }
     function capacity(name) {
-      return (
-        (P.capacity || []).find((resource) => resource.name === name)?.hours ??
-        8
-      );
+      return teamCapacity(name);
     }
     function editCapacity() {
-      const names = [
-        ...new Set(leaves.map((task) => task.a).filter(Boolean)),
-      ].sort();
+      const names = peopleIn(leaves);
       if (!names.length)
         return alert("Назначьте исполнителя в карточке задачи.");
       modal(
@@ -7165,7 +7228,10 @@
     function exportsMenu() {
       modal(
         "Экспорт и импорт",
-        (localLoadWarning
+        (localLoadWarning ||
+        recoveryRaw ||
+        recoveryIncomplete ||
+        recoveryUnrecoverable
           ? btn(
               "",
               "Скачать данные для восстановления",
@@ -7830,7 +7896,8 @@
     });
     let localStorageReadOnly = false,
       localLoadWarning = "",
-      recoveryRaw = "";
+      recoveryRaw = "",
+      localBaseRaw = null;
     const defaults = {
       url: "https://mhtvnnjkyeiuzoiuiymp.supabase.co",
       pk: "sb_publishable_8HMWQ7yZnOwTh6rPjgHiNw_CVnDI57T",
@@ -8407,8 +8474,23 @@
       if (!session) {
         if (localStorageReadOnly) throw Error(localLoadWarning);
         const raw = JSON.stringify(validateForSave(db));
+        const currentRaw = localStorage.getItem(key);
+        if (
+          currentRaw &&
+          localBaseRaw != null &&
+          currentRaw !== localBaseRaw &&
+          currentRaw !== raw
+        ) {
+          try {
+            localStorage.setItem(key + ".conflict." + writer, raw);
+          } catch {}
+          throw Error(
+            "Данные изменены в другой вкладке. Обновите страницу; ваши изменения сохранены как черновик конфликта.",
+          );
+        }
         try {
           localStorage.setItem(key, raw);
+          localBaseRaw = raw;
         } catch (error) {
           throw Error(
             "Не хватает места в браузере для сохранения. Экспортируйте рабочее пространство или освободите хранилище.",
@@ -9105,7 +9187,7 @@
               taskId: task.id,
             }),
             busy = entries.reduce((sum, entry) => sum + entry.hours, 0),
-            available = availableHours(name, from, to),
+            available = availableHours(name, from, to, P.calendar),
             absences = allAbsences().filter(
               (item) =>
                 item.person === name && hasWorkingOverlap(task, item),
@@ -9126,7 +9208,7 @@
                   if (!calendarCore.workingDay(P.calendar, date)) continue;
                   if (
                     daily >
-                    dayAvailability(name, date) -
+                    dayAvailability(name, date, P.calendar) -
                       dayLoad(name, date, {
                         projectId: P.id,
                         taskId: task.id,
@@ -9304,7 +9386,7 @@
             if (clone.calendar) changed.requested = (changed.requested ?? changed.s) + scenario.days;
             else changed.s += scenario.days;
           }
-          if (scenario.assignee) changed.a = scenario.assignee;
+          if (scenario.assignee) assignTask(changed, scenario.assignee);
           if (scenario.absenceFrom !== null) {
             clone.absences = clone.absences || [];
             const absence = {
@@ -10434,6 +10516,7 @@
       try {
         raw = localStorage.getItem(key);
         if (!raw) return;
+        localBaseRaw = raw;
         const recovered = salvageWorkspace(JSON.parse(raw));
         if (!recovered) throw Error("Нет ни одного корректного проекта");
         db = normalizeWorkspace(recovered);

@@ -182,6 +182,7 @@
     const duration = Math.max(1, finite(task.n));
     const people = assignees(task);
     if (!people.length) return plannedHours > 0 ? null : 0;
+    if (people.reduce((sum, person) => sum + person.share, 0) <= 0) return 0;
     let available = 0;
     if (typeof availability === "function") {
       const finish = workDateIn
@@ -278,8 +279,9 @@
 
   function rateFor(task, name) {
     const effort = normalizeEffort(task);
+    const key = personKey(name);
     const person = effort
-      ? effort.assignees.find((item) => item.name === name)
+      ? effort.assignees.find((item) => personKey(item.name) === key)
       : null;
     return person ? person.rate || 0 : 0;
   }
