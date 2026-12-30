@@ -8390,28 +8390,33 @@
         }
         return;
       }
-      if (cloudState === "paused" || cloudState === "network") {
+      if (
+        conflict ||
+        cloudState !== "ready" ||
+        recoveryIncomplete ||
+        recoveryUnrecoverable
+      ) {
         validateForSave(db);
         writeDraft();
         dirty = true;
         report(
           cloudState === "paused"
             ? "Supabase приостановлен · изменения локально"
-            : "Нет связи с Supabase · изменения локально",
+            : cloudState === "network"
+              ? "Нет связи с Supabase · изменения локально"
+              : recoveryIncomplete
+                ? "Восстановление не подтверждено · изменения локально"
+                : recoveryUnrecoverable
+                  ? "Нужно восстановление · изменения локально"
+                  : conflict
+                    ? "Конфликт версий · изменения локально"
+                    : cloudState === "auth"
+                      ? "Сессия истекла · изменения локально"
+                      : "Сохранение в Supabase недоступно · изменения локально",
           "local",
         );
         return;
       }
-      if (recoveryIncomplete)
-        throw Error(
-          "Облачные данные восстановлены неполностью. Подтвердите восстановление перед сохранением.",
-        );
-      if (recoveryUnrecoverable)
-        throw Error(
-          "В облаке не осталось корректного workspace. Импортируйте резервную копию или создайте локальный проект; автоматическая запись пустого workspace запрещена.",
-        );
-      if (cloudState !== "ready")
-        throw Error("Сохранение в Supabase сейчас недоступно: " + syncText);
       validateForSave(db);
       writeDraft();
       dirty = true;
