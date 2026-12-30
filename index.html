@@ -5175,7 +5175,7 @@
         ? Math.round(value) + "%"
         : effortCore.formatEffort(value);
     }
-    function setEffortEstimate(task, value) {
+    function setEffortEstimate(task, value, fixedEffort = false) {
       const effort = effortCore.normalizeEffort(task) || {
         mode: "fixed_duration",
         estimate: null,
@@ -5186,6 +5186,7 @@
         value === "" || value == null || !Number.isFinite(Number(value))
           ? null
           : Math.max(0, Number(value));
+      if (fixedEffort && effort.estimate > 0) effort.mode = "fixed_effort";
       task.effort = effort;
     }
     function peopleIn(tasks) {
@@ -6698,7 +6699,7 @@
               Math.max(0, Math.round(Number(input.value))),
             );
           else if (key === "effort") {
-            setEffortEstimate(task, input.value);
+            setEffortEstimate(task, input.value, true);
             applyEffortDuration(task);
           }
           else if (key === "a") assignTask(task, input.value.trim());
@@ -9903,7 +9904,8 @@
       const effort = effortCore.normalizeEffort(x);
       if (!effort) return;
       if (effort.mode === "fixed_effort" && effort.estimate > 0) {
-        const daily = effortCore.packageHours(x);
+        const daily =
+          effortCore.packageHours(x) || Math.max(0, Number(x.h) || 0);
         if (!(daily > 0)) {
           x.scheduleWarning =
             "Невозможно рассчитать срок: доступность исполнителей 0 ч/день.";
