@@ -2878,6 +2878,7 @@
                     : task.n;
               const people = effortCore
                 .assignees(task)
+                .filter((person) => person.share > 0)
                 .map((person) => person.name);
               task.requested = people.length
                 ? nextFittingStartForPeople(
@@ -2910,9 +2911,14 @@
     }
     function absenceWarnings(task) {
       if (task.type === "group") return [];
+      const activePeople = effortCore
+        .assignees(task)
+        .filter((person) => person.share > 0)
+        .map((person) => effortCore.personKey(person.name));
       return allAbsences().filter(
         (item) =>
-          taskHasPerson(task, item.person) && hasWorkingOverlap(task, item),
+          activePeople.includes(effortCore.personKey(item.person)) &&
+          hasWorkingOverlap(task, item),
       );
     }
     function teamState() {
@@ -5286,6 +5292,27 @@
       const next = effortCore.canonicalName(person);
       const previous = task.a;
       if (!next) {
+        const previousRate =
+          effortCore
+            .assignees(task)
+            .find(
+              (item) =>
+                effortCore.personKey(item.name) ===
+                effortCore.personKey(previous),
+            )?.rate || 0;
+        for (const entry of task.logs || []) {
+          entry.assignee ??= previous;
+          if (
+            !Number.isFinite(entry.rate) &&
+            effortCore.personKey(entry.assignee) ===
+              effortCore.personKey(previous)
+          )
+            entry.rate = previousRate;
+        }
+        if (previous && previousRate > 0) {
+          task.rateHistory = task.rateHistory || {};
+          task.rateHistory[effortCore.personKey(previous)] = previousRate;
+        }
         if (task.effort && Array.isArray(task.effort.assignees))
           task.effort.assignees = task.effort.assignees.filter(
             (item) =>
@@ -5910,6 +5937,25 @@
         "</section>"
       );
     }
+    function logTimePeople(task) {
+      return [...new Set(effortCore
+        .assignees(task)
+        .filter((person) => person.share > 0)
+        .map((person) => effortCore.canonicalName(person.name))
+        .filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "ru"));
+    }
+    function logTimeTaskChanged(taskSelect) {
+      const form = taskSelect.form;
+      const task = find(taskSelect.value);
+      const assignee = form && form.elements.assignee;
+      if (!task || !assignee) return;
+      const people = logTimePeople(task);
+      assignee.innerHTML = people.length
+        ? people.map((name) => opt(name, name)).join("")
+        : '<option value="">Нет исполнителя</option>';
+      if (people.length) assignee.value = people[0];
+    }
     function logTime(id) {
       if (id == null && ui.drawer && !ui.drawer.id)
         return alert("Сначала сохраните задачу.");
@@ -5929,7 +5975,7 @@
           "Задача",
           "task",
           tasks.map((task) => opt(task.id, task.name, id)).join(""),
-          "",
+          'onchange="logTimeTaskChanged(this)"',
           "wide",
         ) +
           select(
@@ -6193,7 +6239,7 @@
               ) +
               field("Исполнитель", "a", x.a, "text", "list=names") +
               "<datalist id=names>" +
-              [...new Set(leaves.map((y) => y.a))]
+              [...new Set(peopleIn(leaves))]
                 .map((a) => opt(a, a))
                 .join("") +
               "</datalist>" +
@@ -6308,7 +6354,7 @@
             "Исполнитель",
             "a",
             opt("", "Все") +
-              [...new Set(leaves.map((y) => y.a).filter(Boolean))]
+              [...new Set(peopleIn(leaves))]
                 .map((a) => opt(a, a, who))
                 .join(""),
           ) +
@@ -6364,8 +6410,7 @@
       clearFilter();
       if (!localStorageReadOnly) {
         try {
-          if (session) persist();
-          else localStorage.setItem(key, JSON.stringify(db));
+          persist();
         } catch (error) {
           report("Не удалось сохранить выбор проекта: " + error.message);
         }
@@ -6813,16 +6858,18 @@
           .join(""),
         (fields) =>
           change(
-            () =>
-              (P.capacity = [
-                ...(P.capacity || []).filter(
+            () => {
+              const team = teamState();
+              team.capacity = [
+                ...(team.capacity || []).filter(
                   (item) => !names.includes(item.name),
                 ),
                 ...names.map((name, i) => ({
                   name,
-                  hours: +fields["capacity" + i],
+                  hours: Math.max(0, Number(fields["capacity" + i]) || 0),
                 })),
-              ]),
+              ];
+            },
           ),
       );
     }
@@ -7226,6 +7273,9 @@
       );
     }
     function exportsMenu() {
+      const conflictCount = Object.keys(localStorage).filter(
+        (item) => item.startsWith(key + ".conflict."),
+      ).length;
       modal(
         "Экспорт и импорт",
         (localLoadWarning ||
@@ -7239,6 +7289,14 @@
               "wide",
             )
           : "") +
+          (conflictCount
+            ? btn(
+                "",
+                "Черновики конфликтов (" + conflictCount + ")",
+                "openConflictDrafts()",
+                "wide",
+              )
+            : "") +
           btn("", "Рабочее пространство JSON", "downloadWorkspace()", "wide") +
           btn("", "Проект JSON", "download(false)", "wide") +
           btn("", "Таблица CSV", "download(true)", "wide") +
@@ -7280,6 +7338,61 @@
         P.name + (csv ? ".csv" : ".json"),
         csv ? "text/csv" : "application/json",
       );
+    }
+    function openConflictDrafts() {
+      const keys = Object.keys(localStorage).filter((item) =>
+        item.startsWith(key + ".conflict."),
+      );
+      if (!keys.length) return alert("Конфликтных черновиков нет.");
+      modal(
+        "Черновики конфликтов",
+        '<div class="wide">' +
+          keys
+            .map((item, index) => {
+              let label = item;
+              try {
+                const parsed = JSON.parse(localStorage.getItem(item));
+                label =
+                  (parsed.projects || []).length +
+                  " проектов · " +
+                  new Date(parsed.savedAt || 0).toLocaleString("ru");
+              } catch {}
+              return (
+                '<button type="button" class="btn wide" onclick="restoreConflictDraft(\'' +
+                item.replace(/'/g, "\\'") +
+                '\')">Загрузить черновик ' +
+                (index + 1) +
+                " · " +
+                esc(label) +
+                "</button>"
+              );
+            })
+            .join("") +
+          "</div>",
+        null,
+      );
+    }
+    function restoreConflictDraft(storageKey) {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return alert("Черновик не найден.");
+      try {
+        const next = normalizeWorkspace(JSON.parse(raw));
+        if (
+          !confirm(
+            "Заменить текущее локальное рабочее пространство этим конфликтным черновиком?",
+          )
+        )
+          return;
+        db = next;
+        localBaseRaw = localStorage.getItem(key);
+        persist();
+        localStorage.removeItem(storageKey);
+        dlg.close();
+        calc();
+        render(true);
+      } catch (error) {
+        alert("Не удалось загрузить черновик: " + error.message);
+      }
     }
     function workspacePayload() {
       return {
@@ -8200,6 +8313,7 @@
         replaceDB(next);
         scheduleRefresh();
         readDrafts();
+        if (dirty && cloudState === "ready") sync();
         if (recoverable.length === 1 && draftMatches(recoverable[0]))
           recoverDraft(0);
         account();
@@ -10076,7 +10190,8 @@
           estimate != null && estimate > 0
             ? Math.min(100, Math.round(((fact || 0) / estimate) * 100))
             : null,
-        daily = effortCore.packageHours(x),
+        daily =
+          effortCore.packageHours(x) || Math.max(0, Number(x.h) || 0),
         duration =
           effort.mode === "fixed_effort" && estimate != null
             ? effortCore.durationFor(estimate, daily)

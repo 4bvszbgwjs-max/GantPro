@@ -21,10 +21,10 @@ globalThis.cloudCore = (() => {
     if (
       /paused|inactive|project is paused|project.*inactive|supabase.*paused/i.test(
         text,
-      ) ||
-      status === 503
+      )
     )
       return "paused";
+    if (status === 503) return "network";
     if (
       status === 401 ||
       status === 403 ||
